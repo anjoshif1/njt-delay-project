@@ -1,0 +1,12 @@
+# Python environment and caches
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+
+# Data: see README.md for where to download it
+data-raw/
+data-processed/
+
+# Local working notes, kept off GitHub
+CLAUDE.md
+notes/
