@@ -139,7 +139,7 @@ select, .seg button { font: inherit; font-size: 15px; font-weight: 500; color: v
 .formula b { font-weight: 650; color: var(--ink); background: var(--raise); border: 1px solid var(--blue); border-radius: 99px; padding: 5px 13px; }
 .formula .rate { border-color: var(--gold); }
 .formula .result { border-color: var(--red); }
-.hourly { font-style: normal; }
+.formula i, .hourly { font-style: normal; }
 .formula-note { font-size: 13.5px; line-height: 1.5; margin: 10px 0 16px; }
 
 /* Tables */
@@ -3940,7 +3940,7 @@ return Plotly;
     <div class="col">
       <div class="head reveal"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v18M16.500 7.500C16 6 14.500 5.300 12 5.300c-2.700 0-4.300 1.200-4.300 3.100 0 4.500 9 2.300 9 7 0 2-1.800 3.300-4.700 3.300-2.600 0-4.300-1-4.700-2.700"/></svg></span><div><h2>What does the delay cost riders?</h2><p class="lead">What riders' lost time is worth, million dollars a year (weekdays)</p></div></div>
       <div class="card-slot reveal"><div class="card">
-      <p class="formula"><span><b>Minutes late per stop</b></span> <span>&times; <b>Riders on board</b></span> <span>&times; <b class="rate">$<i class="hourly"></i> per hour</b></span> <span>= <b class="result">Cost of lost time</b></span></p>
+      <p class="formula"><span><b>Minutes lost per trip</b></span> <span>&times; <b>Weekday trips</b></span> <span>&times; <b><i id="cost-days"></i> weekdays</b></span> <span>&times; <b class="rate">$<i class="hourly"></i> per hour</b></span> <span>= <b class="result">Cost of lost time</b></span></p>
       <p class="cap formula-note">$<i class="hourly"></i> is the U.S. Department of Transportation's standard value of an hour of personal travel time (2024 dollars), based on about half of median household income per hour.</p>
       <div id="cost"></div>
       <p class="cap" id="cost-example"></p>
@@ -4211,6 +4211,7 @@ function drawCost() {
   bars("cost", rows.map(r => short(r.line)), rows.map(r => m(r.cost_per_year_usd)), rows.map(r => "$" + m(r.cost_per_year_usd).toFixed(m(r.cost_per_year_usd) < 10 ? 1 : 0) + "M"),
     css("--blue"), rows.map(r => `<b>${esc(short(r.line))}</b><br>${money(r.cost_per_year_usd)} a year<br>${Math.round(r.weekday_trips).toLocaleString("en-US")} weekday trips<br>${r.delay_min_per_trip.toFixed(1)} min lost per trip`), m(rows[0].cost_per_year_usd), 360);
   const big = rows[0], days = Math.round(big.rider_hours_per_year / big.rider_hours_per_weekday);
+  $("cost-days").textContent = days;
   $("cost-example").textContent = `This is the value of riders' time lost to delays, not money NJ TRANSIT pays or loses. For example, riders make about ${Math.round(big.weekday_trips).toLocaleString("en-US")} trips on the ${big.line} each weekday, and the average trip loses ${big.delay_min_per_trip.toFixed(1)} minutes. ` +
     `Over ${days} weekdays, that adds up to about ${m(big.rider_hours_per_year).toFixed(2)} million hours a year. At $${hourly} an hour, that time is worth about $${m(big.cost_per_year_usd).toFixed(1)} million, which is the $${m(big.cost_per_year_usd).toFixed(0)}M bar above.`;
   $("cost-cap").textContent = `The ${rows[0].line} is ${pct(rows[0].pct_of_total_cost)} of the total, mostly because it carries the most riders. These bars add up to $${Math.round(m(total))} million. We quote about $${m(HEAD.cost_per_year_main)} million, range $${m(HEAD.cost_per_year_low)} to $${m(HEAD.cost_per_year_high)} million, because most other reasonable assumptions give a lower total.`;
