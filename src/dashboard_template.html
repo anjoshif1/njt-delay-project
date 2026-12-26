@@ -7,15 +7,15 @@
 <meta name="theme-color" content="#0a1c52">
 <title>NJ TRANSIT Rail Delay Risk, 2018-2019</title>
 <style>
-/* Always dark. Blue = normal days and general highlights; orange = game days and warnings. */
+/* Always dark. Blue = normal days and general highlights; gold = game days (and the evening rush); red = high risk and decoration. */
 :root {
   color-scheme: dark;
   --page: #070d22; --glass: rgba(10,17,38,.74); --surface: #10182c; --raise: #1a2438; --ink: #f2f6fc; --muted: #b4c0d2; --soft: #e6ecf6; --grid: rgba(165,188,230,.17);
   --base: #5b6c88; --border: rgba(160,185,230,.16); --wash: #1b2c4d; --bar: rgba(10,17,38,.16); --bar-stuck: rgba(10,17,38,.56);
-  --blue: #4a90ff; --blue-text: #7db2ff; --orange: #f07f1f; --orange-text: #ffa65c; --quiet: #3a5c9c; --band: #69401a;
-  --low: #2a4a86; --medium: #4a90ff; --high: #f07f1f;
-  --line: linear-gradient(90deg, #3b82f6, #f97316);      /* thin accents */
-  --button: linear-gradient(100deg, #2563eb, #c2410c);   /* deeper, so white text stays readable */
+  --blue: #4a90ff; --blue-text: #7db2ff; --gold: #f5b942; --gold-text: #f9cd74; --red: #ff4d5e; --quiet: #3a5c9c; --band: #5f4715;
+  --low: #2a4a86; --medium: #4a90ff; --high: #ff4d5e;
+  --line: linear-gradient(90deg, #3b82f6, #e5384a);      /* thin accents */
+  --button: linear-gradient(100deg, #2563eb, #b3202e);   /* deeper, so white text stays readable */
   --fade: linear-gradient(180deg, #000 34%, rgba(0,0,0,.92) 44%, rgba(0,0,0,.74) 55%, rgba(0,0,0,.48) 67%, rgba(0,0,0,.22) 80%, rgba(0,0,0,.06) 91%, transparent 100%);
   --shadow: 0 1px 2px rgba(0,0,0,.35), 0 10px 28px rgba(0,0,0,.34);
   --lift: 0 2px 4px rgba(0,0,0,.4), 0 20px 44px rgba(0,0,0,.55), 0 0 32px rgba(74,144,255,.12);
@@ -25,8 +25,8 @@ html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--page); color: var(--ink); font-size: 16px; line-height: 1.6;
        font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
 /* One gradient behind the whole page. It ends at 93% because the footer covers the rest.
-   The orange is a burnt one, dark enough for white text. */
-body { background-image: linear-gradient(180deg, #070d22 0%, #0b1840 16%, #172159 32%, #38255f 47%, #612b58 60%, #8c383f 73%, #a94620 84%, #b94e12 93%); }
+   The red is a deep one, dark enough for white text. */
+body { background-image: linear-gradient(180deg, #070d22 0%, #0a1537 18%, #101638 32%, #27132f 46%, #461127 59%, #66101f 71%, #861524 83%, #a81d2c 93%); }
 .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
 h1, h2, h3 { letter-spacing: -.015em; text-wrap: balance; }
 h1 { font-size: clamp(32px, 5.4vw, 56px); line-height: 1.08; font-weight: 800; letter-spacing: -.03em; margin: 0 0 16px; max-width: 17em; }
@@ -41,15 +41,15 @@ button:focus-visible, select:focus-visible, summary:focus-visible, a:focus-visib
 /* The banner's color is a layer that runs on behind the cards and tabs and fades into the page */
 .hero::before { content: ""; position: absolute; z-index: -1; inset: 0 0 -260px; pointer-events: none;
   -webkit-mask-image: var(--fade); mask-image: var(--fade); background:
-  radial-gradient(48% 78% at 100% 15%, #ff8126 0%, rgba(242,101,24,.82) 34%, rgba(214,78,22,.32) 68%, transparent 100%),
+  radial-gradient(48% 78% at 100% 15%, #d92b3e 0%, rgba(190,30,48,.82) 34%, rgba(140,22,46,.32) 68%, transparent 100%),
   radial-gradient(52% 100% at 34% 0%, rgba(52,120,255,.42), transparent 100%),
-  linear-gradient(100deg, #0a1c52 0%, #143390 55%, #3a2f74 100%); }
+  linear-gradient(100deg, #0a1c52 0%, #143390 55%, #2a1f55 100%); }
 .hero .sub { font-size: clamp(16px, 1.7vw, 19px); max-width: 46em; color: #e3ebfa; }
 .pills { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
 .chip { font-size: 14px; line-height: 1.4; padding: 8px 16px; border-radius: 22px; color: #fff;
         background: rgba(6,14,40,.42); border: 1px solid rgba(255,255,255,.26); }
 a.chip { background: var(--button) border-box; color: #fff; font-weight: 650; text-decoration: none; transition: box-shadow .2s; }
-a.chip:hover { box-shadow: 0 0 0 2px rgba(255,255,255,.75), 0 4px 20px rgba(249,115,22,.45); }
+a.chip:hover { box-shadow: 0 0 0 2px rgba(255,255,255,.75), 0 4px 20px rgba(229,56,74,.5); }
 
 /* Cards */
 .card { position: relative; background: var(--line) 0 0 / 100% 3px no-repeat border-box, var(--glass);
@@ -65,7 +65,8 @@ a.chip:hover { box-shadow: 0 0 0 2px rgba(255,255,255,.75), 0 4px 20px rgba(249,
 .tile b small { font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
 .tile span { font-size: 14px; line-height: 1.5; color: var(--muted); display: block; }
 .tile .name { color: var(--blue-text); font-weight: 700; }
-#kpis-games .name, #ec .name { color: var(--orange-text); }
+#kpis-games .name, #ec .name { color: var(--gold-text); }
+#kpis-games b, #ec b { color: var(--gold); }
 /* Both sets of headline cards share one spot, so switching pages never moves the layout */
 .stats { display: grid; margin-top: -84px; margin-bottom: 28px; }
 .stats .tiles { grid-area: 1 / 1; min-width: 0; transition: opacity .4s ease, visibility .4s; }
@@ -99,7 +100,7 @@ nav button[aria-selected=true] { background: var(--button); color: #fff; }
 .band { padding: 60px 0; }
 .head { display: flex; gap: 16px; align-items: flex-start; margin-bottom: 22px; }
 .icon { flex: none; width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; color: #fff;
-        background: linear-gradient(135deg, #2563eb, #c2410c); border: 1px solid rgba(255,255,255,.28); }
+        background: linear-gradient(135deg, #2563eb, #b3202e); border: 1px solid rgba(255,255,255,.28); }
 .icon svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .lead { font-size: 15.5px; color: var(--soft); margin-top: 4px; }
 .cap { font-size: 15px; color: var(--muted); max-width: 78ch; margin-top: 14px; }
@@ -130,7 +131,7 @@ select, .seg button { font: inherit; font-size: 15px; font-weight: 500; color: v
 #heat-scroll { max-height: 760px; }
 #heat { min-width: 720px; }
 .pill { display: inline-block; background: var(--band); color: var(--ink); border-radius: 99px; padding: 2px 12px; font-size: 13px; font-weight: 650; }
-.say { background: var(--wash); border-left: 4px solid var(--orange); border-radius: 10px; padding: 12px 16px; margin: 6px 0 12px; font-size: 16px; font-weight: 550; }
+.say { background: var(--wash); border-left: 4px solid var(--gold); border-radius: 10px; padding: 12px 16px; margin: 6px 0 12px; font-size: 16px; font-weight: 550; }
 
 /* Tables */
 table { border-collapse: collapse; font-size: 14.5px; width: 100%; }
@@ -139,7 +140,7 @@ th { font-weight: 650; color: var(--muted); }
 th:first-child, td:first-child { text-align: left; }
 #effects th:first-child { color: var(--ink); }
 #effects small { display: block; color: var(--muted); white-space: nowrap; }
-#effects td.clear { background: var(--band); font-weight: 800; box-shadow: inset 0 3px 0 var(--orange); }
+#effects td.clear { background: var(--band); font-weight: 800; box-shadow: inset 0 3px 0 var(--gold); }
 #effects td.clear small { color: var(--ink); font-weight: 400; }
 #effects td.few { color: var(--muted); }
 #effects tr.split td { text-align: left; font-weight: 700; background: var(--raise); }
@@ -150,7 +151,7 @@ summary { cursor: pointer; color: var(--blue-text); font-weight: 650; }
 details .scroll { max-height: 340px; margin-top: 10px; }
 .limits ul { margin: 0; padding-left: 20px; }
 .limits li { margin: 9px 0; max-width: 88ch; }
-.limits li::marker { color: var(--orange); }
+.limits li::marker { color: var(--red); }
 
 /* Footer */
 footer { background: var(--line) 0 0 / 100% 2px no-repeat, #02040a; color: #b9c5d6; padding: 56px 0 44px; font-size: 14.5px; }
@@ -169,13 +170,13 @@ footer a.chip { display: inline-block; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } .card:hover { transform: none; } }
 @media print { * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .motion .reveal { opacity: 1; transform: none; } nav { position: static; } }
 
-/* On narrow screens the text fills the banner, so the orange glow moves to the corners */
+/* On narrow screens the text fills the banner, so the red glow moves to the corners */
 @media (max-width: 1100px) {
   .hero::before { background:
-    radial-gradient(34% 25% at 104% 0%, #ff8126 0%, rgba(242,101,24,.7) 40%, transparent 100%),
-    radial-gradient(70% 24% at 108% 68%, #ff8126 0%, rgba(242,101,24,.8) 40%, transparent 100%),
+    radial-gradient(34% 25% at 104% 0%, #d92b3e 0%, rgba(190,30,48,.7) 40%, transparent 100%),
+    radial-gradient(70% 24% at 108% 68%, #d92b3e 0%, rgba(190,30,48,.8) 40%, transparent 100%),
     radial-gradient(80% 70% at 20% 0%, rgba(52,120,255,.4), transparent 100%),
-    linear-gradient(160deg, #0a1c52 0%, #143390 60%, #3a2f74 100%); }
+    linear-gradient(160deg, #0a1c52 0%, #143390 60%, #2a1f55 100%); }
 }
 @media (max-width: 640px) {
   .wrap { padding: 0 16px; } .hero { padding: 44px 0 112px; } .band { padding: 48px 0; } .card { padding: 18px; border-radius: 16px; }
@@ -440,10 +441,10 @@ function drawLines() {
     hovertemplate: `<b>%{y}</b><br>${p}: %{x:.0f}% of stops late<br>Average delay %{customdata[0]:.1f} min<br>%{customdata[1]:,} stops<extra></extra>`});
   const link = {type: "scatter", mode: "lines", hoverinfo: "skip", line: {color: css("--base"), width: 2}, x: [], y: []};
   lines.forEach((l, i) => { link.x.push(get(l, "AM peak").pct_stops_late, get(l, "PM peak").pct_stops_late, null); link.y.push(y[i], y[i], null); });
-  legend("lines-legend", [[dot("--blue"), "Morning rush (6 to 10 am)"], [diamond("--orange"), "Evening rush (4 to 7 pm)"],
+  legend("lines-legend", [[dot("--blue"), "Morning rush (6 to 10 am)"], [diamond("--gold"), "Evening rush (4 to 7 pm)"],
     [svg('<path d="M13 -1V13" stroke-width="3" style="stroke:var(--ink)"/>'), "All hours, weekends included"]]);
   draw("lines", [link, series("All day", css("--ink"), "line-ns", 14), series("AM peak", css("--blue"), "circle", 13),
-                 series("PM peak", css("--orange"), "diamond", 14)],
+                 series("PM peak", css("--gold"), "diamond", 14)],
     {height: 380, xaxis: {range: [0, 40], ticksuffix: "%", side: "bottom"}, yaxis: {type: "category", categoryorder: "array", categoryarray: y, range: [-0.6, y.length - 0.4], tickfont: {color: css("--ink")}, ticksuffix: "  "}});
   const jump = l => get(l, "PM peak").pct_stops_late - get(l, "AM peak").pct_stops_late;
   const by = [...lines].sort((a, b) => jump(b) - jump(a)), top = lines[lines.length - 1], low = lines[0];
@@ -532,9 +533,9 @@ function drawForecast() {
   $("fc-say").textContent = shares[state.fcLine] ?
     `${when} a typical ${state.fcGame} game, about ${Math.round(first.expected_pct_stops_late)} in 100 stops ${place} run late, compared with ${Math.round(first.normal_day_pct_stops_late)} on a normal day.` :
     `The ${state.fcLine} does not share track with the stadium shuttle, and no clear slowdown was found on it. Small gaps between the two marks could be chance.`;
-  const y = rows.map(r => r.window), c = {game: css("--orange"), normal: css("--blue"), band: css("--band"), ring: css("--surface")};
+  const y = rows.map(r => r.window), c = {game: css("--gold"), normal: css("--blue"), band: css("--band"), ring: css("--surface")};
   const hover = rows.map(r => `<b>${r.window}</b><br>Typical game: ${pct(r.expected_pct_stops_late)} of stops late<br>Normal day: ${pct(r.normal_day_pct_stops_late)}<br>8 in 10 past games: ${pct(r.range_low_pct)} to ${pct(r.range_high_pct)}<br>Based on ${r.past_games} past games`);
-  legend("fc-legend", [[dot("--orange"), "Typical game"], [diamond("--blue"), "Normal day"], [swatch("--band"), "Where 8 in 10 past games landed"]]);
+  legend("fc-legend", [[dot("--gold"), "Typical game"], [diamond("--blue"), "Normal day"], [swatch("--band"), "Where 8 in 10 past games landed"]]);
   const mark = (x, color, symbol, position, size) => ({type: "scatter", mode: "markers+text", y, x, text: x.map(pct), textposition: position,
     textfont: {color: css("--ink"), size: 14}, cliponaxis: false, marker: {color, symbol, size, line: {color: c.ring, width: 2}}, customdata: hover, hovertemplate: "%{customdata}<extra></extra>"});
   draw("fc", [
@@ -570,7 +571,7 @@ function otherLines() {
 const DASH = ["solid", "dash", "dot"], DASH_SVG = ["", "7 4", "2 4"];
 function drawPascack() {
   const nights = [...new Set(T.pascack_monday_trains.filter(r => r.night_type === "Game night").map(r => r.night))].sort();
-  legend("pv-legend", [...nights.map((n, i) => [stroke("--orange", DASH_SVG[i]), `Game night, ${nightName(n)}`]), [stroke("--blue"), "Normal Mondays, average"]]);
+  legend("pv-legend", [...nights.map((n, i) => [stroke("--gold", DASH_SVG[i]), `Game night, ${nightName(n)}`]), [stroke("--blue"), "Normal Mondays, average"]]);
   const max = Math.max(...T.pascack_monday_trains.map(r => r.delay_min)), stat = {};
   for (const train of ["1647", "1636"]) {
     const rows = T.pascack_monday_trains.filter(r => String(r.train_id) === train);
@@ -580,7 +581,7 @@ function drawPascack() {
     const trace = (data, name, color, dash) => ({type: "scatter", mode: "lines+markers", x: data.map(r => r.station), y: data.map(r => r.delay_min),
       line: {color, width: 2, dash}, marker: {color, size: 6}, hovertemplate: `<b>%{x}</b><br>${name}: %{y:.0f} min late<extra></extra>`});
     draw("pv-" + train, [trace(normal, "Normal Mondays", css("--blue"), "solid"),
-      ...nights.map((n, i) => trace(game.filter(r => r.night === n), nightName(n), css("--orange"), DASH[i]))],
+      ...nights.map((n, i) => trace(game.filter(r => r.night === n), nightName(n), css("--gold"), DASH[i]))],
       {height: 360, xaxis: {type: "category", categoryorder: "array", categoryarray: order, tickangle: -45, showgrid: false, dtick: 1, tickfont: {size: 11, color: css("--muted")}},
        yaxis: {range: [0, Math.ceil(max / 5) * 5], title: axisTitle("Minutes late")}});
   }
