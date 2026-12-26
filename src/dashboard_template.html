@@ -133,6 +133,15 @@ select, .seg button { font: inherit; font-size: 15px; font-weight: 500; color: v
 .pill { display: inline-block; background: var(--band); color: var(--ink); border-radius: 99px; padding: 2px 12px; font-size: 13px; font-weight: 650; }
 .say { background: var(--wash); border-left: 4px solid var(--gold); border-radius: 10px; padding: 12px 16px; margin: 6px 0 12px; font-size: 16px; font-weight: 550; }
 
+/* How lost time becomes dollars. Each sign stays with the box after it when the strip wraps. */
+.formula { display: flex; flex-wrap: wrap; gap: 8px; font-size: 13.5px; line-height: 1.4; color: var(--soft); }
+.formula span { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.formula b { font-weight: 650; color: var(--ink); background: var(--raise); border: 1px solid var(--blue); border-radius: 99px; padding: 5px 13px; }
+.formula .rate { border-color: var(--gold); }
+.formula .result { border-color: var(--red); }
+.hourly { font-style: normal; }
+.formula-note { font-size: 13.5px; line-height: 1.5; margin: 10px 0 16px; }
+
 /* Tables */
 table { border-collapse: collapse; font-size: 14.5px; width: 100%; }
 th, td { text-align: right; padding: 8px 12px; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; vertical-align: top; }
@@ -237,9 +246,12 @@ footer a.chip { display: inline-block; }
       </div></div>
     </div>
     <div class="col">
-      <div class="head reveal"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v18M16.500 7.500C16 6 14.500 5.300 12 5.300c-2.700 0-4.300 1.200-4.300 3.100 0 4.500 9 2.300 9 7 0 2-1.800 3.300-4.700 3.300-2.600 0-4.300-1-4.700-2.700"/></svg></span><div><h2>What does the delay cost riders?</h2><p class="lead">Value of weekday riders' lost time, million dollars a year</p></div></div>
+      <div class="head reveal"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v18M16.500 7.500C16 6 14.500 5.300 12 5.300c-2.700 0-4.300 1.200-4.300 3.100 0 4.500 9 2.300 9 7 0 2-1.800 3.300-4.700 3.300-2.600 0-4.300-1-4.700-2.700"/></svg></span><div><h2>What does the delay cost riders?</h2><p class="lead">What riders' lost time is worth, million dollars a year (weekdays)</p></div></div>
       <div class="card-slot reveal"><div class="card">
+      <p class="formula"><span><b>Minutes late per stop</b></span> <span>&times; <b>Riders on board</b></span> <span>&times; <b class="rate">$<i class="hourly"></i> per hour</b></span> <span>= <b class="result">Cost of lost time</b></span></p>
+      <p class="cap formula-note">$<i class="hourly"></i> is the U.S. Department of Transportation's standard value of an hour of personal travel time (2024 dollars), based on about half of median household income per hour.</p>
       <div id="cost"></div>
+      <p class="cap" id="cost-example"></p>
       <p class="cap" id="cost-cap"></p>
       <details><summary>Show the numbers</summary><div class="scroll" id="cost-table"></div></details>
       </div></div>
@@ -355,6 +367,9 @@ const hourName = h => (h % 12 || 12) + (h < 12 ? " am" : " pm");
 const nightName = d => new Date(d + "T12:00").toLocaleDateString("en-US", {month: "short", day: "numeric"});
 const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
 const HEAD = Object.fromEntries(T.headline_numbers.map(r => [r.metric, r.value]));
+// Dollars per hour of travel time, taken from the cost table itself
+const hourly = (T.cost_by_line[0].cost_per_year_usd / T.cost_by_line[0].rider_hours_per_year).toFixed(2);
+document.querySelectorAll(".hourly").forEach(e => e.textContent = hourly);
 const lineNames = T.lines.map(r => r.line);
 const shares = Object.fromEntries(T.lines.map(r => [r.line, r.shares_stadium_track]));
 
@@ -399,8 +414,8 @@ function drawGameKpis() {
   tiles("kpis-games", [
     ["Lines clearly slowed", `${lines.length} of ${lineNames.length}`, `${lines.map(short).join(", ").replace(/, ([^,]*)$/, " and $1")}, which share track with the stadium shuttle.`],
     ["Extra delay, weeknight games", `${span(extra(true), "\u2013")} minutes`, `Average per stop on those lines before kickoff. Without Nov 4, 2019: ${span(extra(false), " to ")}.`],
-    ["Cost of a weeknight game", nice(game.extra_cost_usd), `Regular riders' extra lost time. Without Nov 4, 2019: about ${nice(cost("One weeknight game", false).extra_cost_usd)}.`],
-    ["Cost of a season", nice(season.extra_cost_usd), `${Math.round(season.games)} home games, fans not counted. Without Nov 4, 2019: about ${nice(cost("One season", false).extra_cost_usd)}.`]]);
+    ["Cost of a weeknight game", nice(game.extra_cost_usd), `Regular riders' extra lost time, valued at $${hourly}/hour. Without Nov 4, 2019: about ${nice(cost("One weeknight game", false).extra_cost_usd)}.`],
+    ["Cost of a season", nice(season.extra_cost_usd), `Regular riders' extra lost time over ${Math.round(season.games)} home games, valued at $${hourly}/hour. Fans not counted. Without Nov 4, 2019: about ${nice(cost("One season", false).extra_cost_usd)}.`]]);
 }
 /* Count each number in the hero cards up from zero. The real value is always there for screen readers. */
 const counted = new Set();
@@ -427,7 +442,7 @@ function drawKpis() {
   tiles("kpis", [
     ["Stops running late", pct(HEAD.pct_stops_late), `6+ minutes behind schedule. The average stop is ${HEAD.avg_delay_min.toFixed(1)} minutes late.`],
     ["Morning vs. evening rush", `${pct(HEAD.pct_stops_late_am_peak)} vs. ${pct(HEAD.pct_stops_late_pm_peak)}`, "Share of stops late, weekdays 6 to 10 am and 4 to 7 pm."],
-    ["Cost of delay", `$${m(HEAD.cost_per_year_low)}\u2013${m(HEAD.cost_per_year_high)} million`, `A year of weekday riders' lost time. Best single estimate: about $${m(HEAD.cost_per_year_main)} million.`],
+    ["Cost of delay", `$${m(HEAD.cost_per_year_low)}\u2013${m(HEAD.cost_per_year_high)} million`, `What a year of weekday riders' lost time is worth at $${hourly}/hour. Best single estimate: about $${m(HEAD.cost_per_year_main)} million.`],
     ["Lost on a typical trip", `${HEAD.min_lost_per_trip.toFixed(1)} minutes`, "Average delay per weekday rider trip, all lines."]]);
 }
 function drawLines() {
@@ -486,7 +501,7 @@ function drawHeat() {
 function bars(id, names, values, labels, colors, hover, max, height) {
   draw(id, [{type: "bar", orientation: "h", y: names, x: values, text: labels, textposition: "outside", cliponaxis: false,
              marker: {color: colors, cornerradius: 4}, width: .62, customdata: hover, hovertemplate: "%{customdata}<extra></extra>"}],
-    {height, xaxis: {visible: false, range: [0, max * 1.2]}, margin: {l: 10, r: 10, t: 6, b: 10},
+    {height, xaxis: {visible: false, range: [0, max * 1.2]}, margin: {l: 10, r: 24, t: 6, b: 10},
      yaxis: {type: "category", autorange: "reversed", showgrid: false, tickfont: {color: css("--ink")}, ticksuffix: "  "}});
 }
 function drawStarts() {
@@ -503,6 +518,9 @@ function drawCost() {
   const rows = T.cost_by_line, m = x => x / 1e6, total = rows.reduce((s, r) => s + r.cost_per_year_usd, 0);
   bars("cost", rows.map(r => short(r.line)), rows.map(r => m(r.cost_per_year_usd)), rows.map(r => "$" + m(r.cost_per_year_usd).toFixed(m(r.cost_per_year_usd) < 10 ? 1 : 0) + "M"),
     css("--blue"), rows.map(r => `<b>${esc(short(r.line))}</b><br>${money(r.cost_per_year_usd)} a year<br>${Math.round(r.weekday_trips).toLocaleString("en-US")} weekday trips<br>${r.delay_min_per_trip.toFixed(1)} min lost per trip`), m(rows[0].cost_per_year_usd), 360);
+  const big = rows[0], days = Math.round(big.rider_hours_per_year / big.rider_hours_per_weekday);
+  $("cost-example").textContent = `This is the value of riders' time lost to delays, not money NJ TRANSIT pays or loses. For example, riders make about ${Math.round(big.weekday_trips).toLocaleString("en-US")} trips on the ${big.line} each weekday, and the average trip loses ${big.delay_min_per_trip.toFixed(1)} minutes. ` +
+    `Over ${days} weekdays, that adds up to about ${m(big.rider_hours_per_year).toFixed(2)} million hours a year. At $${hourly} an hour, that time is worth about $${m(big.cost_per_year_usd).toFixed(1)} million, which is the $${m(big.cost_per_year_usd).toFixed(0)}M bar above.`;
   $("cost-cap").textContent = `The ${rows[0].line} is ${pct(rows[0].pct_of_total_cost)} of the total, mostly because it carries the most riders. These bars add up to $${Math.round(m(total))} million. We quote about $${m(HEAD.cost_per_year_main)} million, range $${m(HEAD.cost_per_year_low)} to $${m(HEAD.cost_per_year_high)} million, because most other reasonable assumptions give a lower total.`;
   fillTable("cost-table", ["Line", "Weekday trips", "Minutes lost per trip", "Cost a year", "High case*"],
     rows.map(r => [short(r.line), Math.round(r.weekday_trips).toLocaleString("en-US"), r.delay_min_per_trip.toFixed(1), money(r.cost_per_year_usd), money(r.cost_per_year_high_case_usd)]));
