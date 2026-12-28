@@ -15,3 +15,7 @@ notes/
 .env
 .env.*
 .njt_token*.json
+
+# Local editor settings and the Power BI file
+.vscode/
+powerbi/
