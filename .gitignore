@@ -10,3 +10,8 @@ data-processed/
 # Local working notes, kept off GitHub
 CLAUDE.md
 notes/
+
+# NJ TRANSIT API credentials and saved token: never commit these
+.env
+.env.*
+.njt_token*.json

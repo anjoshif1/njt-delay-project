@@ -1,6 +1,7 @@
 """Regression for the chance that a stop is late, and the risk score (Part 1).
 
-Run from the command line to save risk_scores.csv (after tag_events.py):
+Run from the command line to save risk_scores.csv and risk_scores_by_direction.csv
+(after tag_events.py):
     python src/risk_model.py
 
 Reuse in code:
@@ -119,13 +120,13 @@ def risk_level(pct_late):
                   labels=["low", "medium", "high"])
 
 
-def score_table(fitted, rows, inputs, min_stops=100):
-    """Risk score by station, day type and hour, for normal weather.
+def score_table(fitted, rows, inputs, min_stops=100, by=("station", "day_type", "hour")):
+    """Risk score by station, day type and hour (or any other `by`), for normal weather.
 
     Each station and hour uses its own usual mix of lines, directions and
     weekdays. Those with fewer than min_stops stops are left out.
     """
-    by = ["station", "day_type", "hour"]
+    by = list(by)
     cells = count_cells(rows, list(dict.fromkeys(by + inputs)))
     cells["expected"] = predict(fitted, cells.assign(weather="normal"), inputs) * cells["stops"]
     table = cells.groupby(by)[["stops", "late", "expected"]].sum().reset_index()
@@ -154,12 +155,18 @@ def main(out_dir=PROCESSED_DIR, train_before=HOLDOUT_START):
     train = model_rows(tagged[tagged["date"] < train_before])
     if train.empty:
         raise ValueError(f"No usable data before {train_before}; choose a later training cutoff")
-    scores = score_table(fit_model(count_cells(train, IMPROVED), IMPROVED), train, IMPROVED)
+    fitted = fit_model(count_cells(train, IMPROVED), IMPROVED)
+    scores = score_table(fitted, train, IMPROVED)
     out_path = Path(out_dir) / "risk_scores.csv"
     scores.round(1).to_csv(out_path, index=False)
     print(f"Trained on {len(train):,} stops, {train['date'].min():%Y-%m-%d} to {train['date'].max():%Y-%m-%d}")
     print(pd.crosstab(scores["day_type"], scores["risk"]).to_string())
     print(f"\nSaved {len(scores):,} scores to {out_path}")
+    # The same scores split by direction, for matching single trains (src/live/score_live.py)
+    by_direction = score_table(fitted, train, IMPROVED, by=BENCHMARK)
+    out_path = out_path.with_name("risk_scores_by_direction.csv")
+    by_direction.round(1).to_csv(out_path, index=False)
+    print(f"Saved {len(by_direction):,} scores to {out_path}")
 
 
 if __name__ == "__main__":

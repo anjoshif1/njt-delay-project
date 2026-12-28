@@ -142,6 +142,8 @@ select, .seg button { font: inherit; font-size: 15px; font-weight: 500; color: v
 .formula i, .hourly { font-style: normal; }
 .formula-note { font-size: 13.5px; line-height: 1.5; margin: 10px 0 16px; }
 
+.live-note { border-left-color: var(--blue); }
+
 /* Tables */
 table { border-collapse: collapse; font-size: 14.5px; width: 100%; }
 th, td { text-align: right; padding: 8px 12px; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; vertical-align: top; }
@@ -232,6 +234,19 @@ footer a.chip { display: inline-block; }
     <p class="cap">Each square is one station in one hour. Stations run in order from the New York, Newark or Hoboken end of the line. Blank squares had too few trains to score. Where several lines share a station, its score covers all of them together.</p>
     <p class="cap">Terminals such as New York Penn and Hoboken are missing because arrival times there are only estimates in this data.</p>
     <details><summary>Show the numbers</summary><div class="scroll" id="heat-table"></div></details>
+    </div></div>
+  </div></div>
+
+  <div class="band" id="live-section" hidden><div class="wrap">
+    <div class="head reveal"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8 8a5.700 5.700 0 0 0 0 8M16 8a5.700 5.700 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></svg></span><div><h2>Live check: one snapshot against the predictions</h2><p class="lead" id="live-lead"></p></div></div>
+    <div class="reveal"><div class="card">
+    <p class="say live-note">One snapshot of live data, compared with 2018&ndash;2019 patterns. A single pull is a demo, not a test of the model.</p>
+    <div class="legend" id="live-legend"></div>
+    <div id="live"></div>
+    <p class="cap" id="live-cap"></p>
+    <p class="cap">Only trains already on their way are compared, because a train that has not left yet usually shows no delay. Each prediction covers the same trains, matched by station, hour, weekday or weekend, and direction, so it can differ from the heatmap, which mixes both directions.</p>
+    <p class="cap">Obtained from NJ TRANSIT and saved at the time shown above, so it is not real-time data.</p>
+    <details><summary>Show the numbers</summary><div class="scroll" id="live-table"></div></details>
     </div></div>
   </div></div>
 
@@ -339,6 +354,7 @@ footer a.chip { display: inline-block; }
     <h2>Data sources</h2>
     <ul>
       <li>Train performance: Pranav Badami, <a href="https://www.kaggle.com/datasets/pranavbadami/nj-transit-amtrak-nec-performance">NJ Transit + Amtrak (NEC) Rail Performance</a>, Kaggle</li>
+      <li>Live check: NJ TRANSIT RailData, <a href="https://developer.njtransit.com/">developer portal</a></li>
       <li>NFL schedules: <a href="https://www.pro-football-reference.com/">Pro Football Reference</a></li>
       <li>Weather: NOAA National Centers for Environmental Information</li>
       <li>Station boardings: <a href="https://archive.org/details/njt-boarding-data-q-1-2025-1">NJ TRANSIT boardings report</a>, Internet Archive</li>
@@ -350,6 +366,7 @@ footer a.chip { display: inline-block; }
 
 <script>
 const RAW = /*__DATA__*/;
+const LIVE = /*__LIVE__*/;   // saved snapshot from src/live, or null
 const T = Object.fromEntries(Object.entries(RAW).map(([name, t]) =>
   [name, t.rows.map(r => Object.fromEntries(t.columns.map((c, i) => [c, r[i]])))]));
 
@@ -498,6 +515,31 @@ function drawHeat() {
     names.flatMap(n => all.map(o => cell.get(n + "|" + o)).filter(Boolean)).map(r =>
       [r.station, hourName(r.hour), r.risk_level, r.predicted_pct_stops_late.toFixed(1) + "%", r.actual_pct_stops_late.toFixed(1) + "%", r.stops_measured.toLocaleString("en-US")]));
 }
+function drawLive() {
+  if (!LIVE) return;
+  const all = LIVE.stations, rows = all.filter(r => r.trains_compared), y = rows.map(r => r.station);
+  const count = r => `${r.trains_late_now} of ${r.trains_compared}`;
+  $("live").hidden = $("live-legend").hidden = !rows.length;
+  if (rows.length) {
+    legend("live-legend", [[diamond("--blue"), "Predicted from 2018\u20132019"], [dot("--ink"), "Live: trains 6+ minutes late, of those under way"]]);
+    const hover = rows.map(r => `<b>${esc(r.station)}</b><br>Live: ${count(r)} trains late (${pct(r.live_pct_late)})<br>Average delay now: ${r.live_avg_delay_min.toFixed(1)} min<br>Predicted: ${pct(r.predicted_pct_late)} (${r.risk_level} risk)`);
+    const mark = (x, text, color, symbol, position) => ({type: "scatter", mode: "markers+text", y, x, text, textposition: position, textfont: {color: css("--ink"), size: 14}, cliponaxis: false,
+      marker: {color, symbol, size: 15, line: {color: css("--surface"), width: 2}}, customdata: hover, hovertemplate: "%{customdata}<extra></extra>"});
+    const link = {type: "scatter", mode: "lines", hoverinfo: "skip", line: {color: css("--base"), width: 2}, x: rows.flatMap(r => [r.live_pct_late, r.predicted_pct_late, null]), y: rows.flatMap(r => [r.station, r.station, null])};
+    const top = Math.max(50, ...rows.flatMap(r => [r.live_pct_late, r.predicted_pct_late]));
+    draw("live", [link, mark(rows.map(r => r.predicted_pct_late), rows.map(r => pct(r.predicted_pct_late)), css("--blue"), "diamond", "bottom center"),
+                  mark(rows.map(r => r.live_pct_late), rows.map(count), css("--ink"), "circle", "top right")],
+      {height: 90 + rows.length * 70, xaxis: {range: [-3, Math.min(100, top) * 1.12], tickvals: [0, 20, 40, 60, 80, 100], ticksuffix: "%"},
+       yaxis: {type: "category", categoryorder: "array", categoryarray: [...y].reverse(), range: [-.6, y.length - .4], showgrid: false, tickfont: {color: css("--ink")}, ticksuffix: "  "}});
+  }
+  const none = all.filter(r => !r.trains_compared).map(r => r.station);
+  const late = rows.reduce((s, r) => s + r.trains_late_now, 0), seen = rows.reduce((s, r) => s + r.trains_compared, 0);
+  $("live-cap").textContent = (rows.length ? `At these stations, ${late} of ${seen} live readings showed a train 6 or more minutes late. With so few trains, one late train moves a station's share a lot. ` : "") +
+    (none.length ? `${none.join(" and ")} had no trains to compare: trains on those boards had not left yet, or there is no usable history.` : "");
+  fillTable("live-table", ["Station", "Trains on the board", "Trains compared", "Late now", "Average delay (min)", "Predicted late", "Predicted risk"],
+    all.map(r => r.trains_compared ? [r.station, r.trains_seen, r.trains_compared, `${r.trains_late_now} (${pct(r.live_pct_late)})`, r.live_avg_delay_min.toFixed(1), pct(r.predicted_pct_late), r.risk_level]
+      : [r.station, r.trains_seen, 0, "not compared", "\u2013", "\u2013", "\u2013"]));
+}
 function bars(id, names, values, labels, colors, hover, max, height) {
   draw(id, [{type: "bar", orientation: "h", y: names, x: values, text: labels, textposition: "outside", cliponaxis: false,
              marker: {color: colors, cornerradius: 4}, width: .62, customdata: hover, hovertemplate: "%{customdata}<extra></extra>"}],
@@ -641,7 +683,7 @@ $("fc-station").onchange = e => { state.fcStation = e.target.value; drawForecast
 segment("fc-game", "fcGame", drawForecast);
 stationChoices();
 
-const PAGES = {everyday: [drawLines, drawHeat, drawStarts, drawCost], games: [drawForecast, drawEffects, drawPascack]};
+const PAGES = {everyday: [drawLines, drawHeat, drawLive, drawStarts, drawCost], games: [drawForecast, drawEffects, drawPascack]};
 const CARDS = {everyday: "kpis", games: "kpis-games"};
 const names = Object.keys(PAGES), drawn = new Set(), tabs = [...document.querySelectorAll("nav button")];
 const nav = document.querySelector("nav"), stage = document.querySelector(".stage");
@@ -712,6 +754,8 @@ window.addEventListener("resize", stick);
 calm.addEventListener("change", setMotion);
 
 names.forEach(n => $("page-" + n).hidden = true);
+$("live-section").hidden = !LIVE;
+if (LIVE) $("live-lead").textContent = `Share of trains 6 or more minutes late. Pulled ${new Date(LIVE.pulled_at + ":00").toLocaleString("en-US", {weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit"})} Eastern`;
 drawKpis();
 drawGameKpis();
 drawEventCost();   // its cards must exist before the scroll effect is set up

@@ -3,6 +3,9 @@
     python src/build_dashboard.py               rebuild the tables, then the page
     python src/build_dashboard.py --page-only   rebuild only the page, from the saved tables
 
+The "Live check" section uses the snapshot last saved by src/live/score_live.py. The page itself
+never contacts NJ TRANSIT. Without a snapshot the section is hidden.
+
 The page is one file with Plotly and the data inside it, so it opens without the internet.
 GitHub Pages serves the copy in docs/index.html.
 Layout and charts are in src/dashboard_template.html. dashboard_tables.py makes the numbers
@@ -34,10 +37,17 @@ def load_tables(folder):
     return out
 
 
-def build_page(tables, out_path):
+def load_live(folder):
+    """The saved live snapshot from src/live/score_live.py, or null if there is none."""
+    path = Path(folder) / "live_snapshot.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
+def build_page(tables, live, out_path):
     page = TEMPLATE.read_text(encoding="utf-8")
     data = json.dumps(tables, separators=(",", ":")).replace("</", "<\\/")
-    for marker, content in [("/*__DATA__*/", data), ("/*__PLOTLY__*/", get_plotlyjs())]:
+    live = json.dumps(live, separators=(",", ":")).replace("</", "<\\/")
+    for marker, content in [("/*__DATA__*/", data), ("/*__LIVE__*/", live), ("/*__PLOTLY__*/", get_plotlyjs())]:
         if page.count(marker) != 1:
             raise ValueError(f"{TEMPLATE.name} must contain {marker} once")
         page = page.replace(marker, content)
@@ -57,7 +67,7 @@ def main():
         dashboard_tables.main(args.data_dir)
         shutil.copyfile(README, tables_dir / "README.md")
     page = ROOT / "dashboard" / "index.html"
-    build_page(load_tables(tables_dir), page)
+    build_page(load_tables(tables_dir), load_live(args.data_dir), page)
     (ROOT / "docs").mkdir(exist_ok=True)
     shutil.copyfile(page, ROOT / "docs" / "index.html")
     print("Copied to docs/index.html for GitHub Pages")

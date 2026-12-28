@@ -75,6 +75,18 @@ python src/build_dashboard.py
 
 To rerun on newer data, set the input folder, output folder and training cutoff in `src/settings.py`, or as command-line options for `run_pipeline.py`. The notebooks and dashboard also contain text about the 2018-2019 results that would need rewriting. Season-specific inputs (kickoff times, holidays, other stadium events) are listed at the top of `src/build_events.py` and `src/tag_events.py`.
 
+### Live data check (optional)
+
+The dashboard's "Live check" section uses one saved snapshot from NJ TRANSIT's RailData API. To take a new one, request [developer access](https://developer.njtransit.com/registration/) and put `NJT_USERNAME` and `NJT_PASSWORD` in a file called `.env` in the project folder. Credentials belong only in `.env`, which is in `.gitignore`; never put them in the repository.
+
+```
+python src/live/fetch_live.py
+python src/live/score_live.py
+python src/build_dashboard.py
+```
+
+Without a snapshot, the section is hidden. Endpoints, limits and method are in [`src/live/README.md`](src/live/README.md).
+
 ## Limitations
 
 - Pre-COVID data covering August to December only; ridership and timetables have changed since.
@@ -92,5 +104,6 @@ To rerun on newer data, set the input folder, output folder and training cutoff 
 - NFL schedules: [Pro Football Reference](https://www.pro-football-reference.com/)
 - Weather: NOAA National Centers for Environmental Information, Daily Summaries, Newark Liberty International Airport
 - Station boardings: [NJ TRANSIT FY2019–2025 boardings report](https://archive.org/details/njt-boarding-data-q-1-2025-1) (public records release), Internet Archive
+- Live check: NJ TRANSIT RailData API, [developer portal](https://developer.njtransit.com/)
 - Riders by hour: NYMTC, *Hub Bound Travel Data Report 2019*
 - Value of time: USDOT, *Benefit-Cost Analysis Guidance for Discretionary Grant Programs* (December 2025)
