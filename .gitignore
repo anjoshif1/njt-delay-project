@@ -19,3 +19,7 @@ notes/
 # Local editor settings and the Power BI file
 .vscode/
 powerbi/
+
+# Live data files, made and published by .github/workflows/live-check.yml
+docs/live.json
+docs/live_history.csv

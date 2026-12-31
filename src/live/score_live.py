@@ -20,9 +20,12 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from baseline import LATE_MINUTES
-from risk_model import BENCHMARK, risk_level
-from settings import PROCESSED_DIR, RAW_DIR
+from risk_levels import BENCHMARK, risk_level
+from settings import PROCESSED_DIR, RAW_DIR, ROOT
 
+SCORES = PROCESSED_DIR / "risk_scores_by_direction.csv"
+# Small published copy for the daily GitHub run, which has no data-processed (see export_lookup.py)
+LOOKUP = ROOT / "live" / "risk_lookup.csv"
 FIRST_STOP = 0  # station_position when the train starts at this station
 # The historical service day runs past midnight, so a 12:30 am train counts with the day before
 SERVICE_DAY_STARTS = pd.Timedelta(hours=4)
@@ -66,9 +69,10 @@ def main():
     path = parser.parse_args().file or max((RAW_DIR / "live").glob("*.csv"), default=None)
     if path is None or not path.exists():
         sys.exit("No live snapshot found. Run python src/live/fetch_live.py first.")
-    scores_path = PROCESSED_DIR / "risk_scores_by_direction.csv"
+    scores_path = SCORES if SCORES.exists() else LOOKUP
     if not scores_path.exists():
         sys.exit("No scores by direction found. Run python src/risk_model.py first.")
+    PROCESSED_DIR.mkdir(exist_ok=True)
 
     live = match_scores(pd.read_csv(path, parse_dates=["scheduled_time", "pulled_at"]), pd.read_csv(scores_path))
     table = summarize(live).round(1)
@@ -80,6 +84,7 @@ def main():
         json.dumps({"pulled_at": f"{pulled_at:%Y-%m-%dT%H:%M}", "stations": stations}, indent=1), encoding="utf-8")
 
     print(f"Snapshot {path.name}, pulled {pulled_at:%A, %B %d, %Y at %I:%M %p} Eastern")
+    print(f"Scores from {scores_path.relative_to(ROOT).as_posix()}")
     print(table.drop(columns="pulled_at").to_string(index=False, na_rep="-"))
     missing = live[live["compared"] & live["predicted_pct_late"].isna()]
     print("\nTrains under way without a historical score:",

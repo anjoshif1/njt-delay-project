@@ -143,6 +143,9 @@ select, .seg button { font: inherit; font-size: 15px; font-weight: 500; color: v
 .formula-note { font-size: 13.5px; line-height: 1.5; margin: 10px 0 16px; }
 
 .live-note { border-left-color: var(--blue); }
+.pulled { display: inline-block; font-size: 15px; line-height: 1.4; color: var(--soft); background: var(--raise); border: 1px solid var(--blue); border-radius: 18px; padding: 6px 15px; margin-bottom: 14px; }
+.pulled b { color: var(--ink); }
+#live-history h3 { margin-top: 26px; font-size: 17px; }
 
 /* Tables */
 table { border-collapse: collapse; font-size: 14.5px; width: 100%; }
@@ -238,8 +241,9 @@ footer a.chip { display: inline-block; }
   </div></div>
 
   <div class="band" id="live-section" hidden><div class="wrap">
-    <div class="head reveal"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8 8a5.700 5.700 0 0 0 0 8M16 8a5.700 5.700 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></svg></span><div><h2>Live check: one snapshot against the predictions</h2><p class="lead" id="live-lead"></p></div></div>
+    <div class="head reveal"><span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8 8a5.700 5.700 0 0 0 0 8M16 8a5.700 5.700 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></svg></span><div><h2>Live check: one snapshot against the predictions</h2><p class="lead">Share of trains 6 or more minutes late</p></div></div>
     <div class="reveal"><div class="card">
+    <p class="pulled" id="live-time"></p>
     <p class="say live-note">One snapshot of live data, compared with 2018&ndash;2019 patterns. A single pull is a demo, not a test of the model.</p>
     <div class="legend" id="live-legend"></div>
     <div id="live"></div>
@@ -247,6 +251,13 @@ footer a.chip { display: inline-block; }
     <p class="cap">Only trains already on their way are compared, because a train that has not left yet usually shows no delay. Each prediction covers the same trains, matched by station, hour, weekday or weekend, and direction, so it can differ from the heatmap, which mixes both directions.</p>
     <p class="cap">Obtained from NJ TRANSIT and saved at the time shown above, so it is not real-time data.</p>
     <details><summary>Show the numbers</summary><div class="scroll" id="live-table"></div></details>
+    <div id="live-history" hidden>
+      <h3>Predicted and actual late share, day by day</h3>
+      <div class="legend" id="history-legend"></div>
+      <div id="history"></div>
+      <p class="cap" id="history-cap"></p>
+      <details><summary>Show the numbers</summary><div class="scroll" id="history-table"></div></details>
+    </div>
     </div></div>
   </div></div>
 
@@ -366,7 +377,9 @@ footer a.chip { display: inline-block; }
 
 <script>
 const RAW = /*__DATA__*/;
-const LIVE = /*__LIVE__*/;   // saved snapshot from src/live, or null
+let LIVE = /*__LIVE__*/;   // snapshot saved at build time, or null; live.json replaces it if it can be loaded
+let HISTORY = [];          // one entry per day, from live_history.csv
+const HISTORY_FROM = 5;    // days needed before the history chart is shown
 const T = Object.fromEntries(Object.entries(RAW).map(([name, t]) =>
   [name, t.rows.map(r => Object.fromEntries(t.columns.map((c, i) => [c, r[i]])))]));
 
@@ -515,8 +528,11 @@ function drawHeat() {
     names.flatMap(n => all.map(o => cell.get(n + "|" + o)).filter(Boolean)).map(r =>
       [r.station, hourName(r.hour), r.risk_level, r.predicted_pct_stops_late.toFixed(1) + "%", r.actual_pct_stops_late.toFixed(1) + "%", r.stops_measured.toLocaleString("en-US")]));
 }
+const pulledAt = s => new Date(s + ":00").toLocaleString("en-US", {weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit"}) + " Eastern";
 function drawLive() {
+  $("live-section").hidden = !LIVE;
   if (!LIVE) return;
+  $("live-time").innerHTML = `Pulled <b>${esc(pulledAt(LIVE.pulled_at))}</b>`;
   const all = LIVE.stations, rows = all.filter(r => r.trains_compared), y = rows.map(r => r.station);
   const count = r => `${r.trains_late_now} of ${r.trains_compared}`;
   $("live").hidden = $("live-legend").hidden = !rows.length;
@@ -539,6 +555,44 @@ function drawLive() {
   fillTable("live-table", ["Station", "Trains on the board", "Trains compared", "Late now", "Average delay (min)", "Predicted late", "Predicted risk"],
     all.map(r => r.trains_compared ? [r.station, r.trains_seen, r.trains_compared, `${r.trains_late_now} (${pct(r.live_pct_late)})`, r.live_avg_delay_min.toFixed(1), pct(r.predicted_pct_late), r.risk_level]
       : [r.station, r.trains_seen, 0, "not compared", "\u2013", "\u2013", "\u2013"]));
+}
+/* Add up each day's stations. Predictions are weighted by trains, so both shares cover the same trains. */
+function readHistory(text) {
+  const [head, ...lines] = text.trim().split(/\r?\n/).map(l => l.split(",")), days = {};
+  lines.map(l => Object.fromEntries(head.map((h, i) => [h, l[i]]))).forEach(r => {
+    const n = +r.trains_compared, late = +r.trains_late_now, predicted = +r.predicted_pct_late;
+    if (!(n > 0) || !/^\d{4}-\d\d-\d\d$/.test(r.date) || isNaN(late + predicted)) return;
+    const d = days[r.date] ??= {date: r.date, n: 0, late: 0, expected: 0};
+    d.n += n; d.late += late; d.expected += predicted * n / 100;
+  });
+  return Object.values(days).sort((a, b) => a.date < b.date ? -1 : 1);
+}
+function drawHistory() {
+  const days = HISTORY, show = days.length >= HISTORY_FROM;
+  $("live-history").hidden = !show;
+  if (!show) return;
+  const actual = days.map(d => d.late / d.n * 100), predicted = days.map(d => d.expected / d.n * 100);
+  legend("history-legend", [[stroke("--blue", "6 4"), "Predicted from 2018\u20132019"], [stroke("--ink"), "Actual: live trains 6+ minutes late"]]);
+  const hover = days.map((d, i) => `<b>${nightName(d.date)}</b><br>Actual: ${d.late} of ${d.n} trains late (${pct(actual[i])})<br>Predicted: ${pct(predicted[i])}`);
+  const line = (y, color, dash) => ({type: "scatter", mode: "lines+markers", x: days.map(d => d.date), y, line: {color, width: 2, dash}, marker: {color, size: 8}, cliponaxis: false,
+    customdata: hover, hovertemplate: "%{customdata}<extra></extra>"});
+  const step = Math.max(1, Math.ceil(days.length / 5)), ticks = days.filter((_, i) => i % step === 0).map(d => d.date);
+  draw("history", [line(predicted, css("--blue"), "6px,4px"), line(actual, css("--ink"), "solid")],
+    {height: 260, margin: {l: 10, r: 24, t: 14, b: 34}, xaxis: {type: "date", showgrid: false, tickvals: ticks, ticktext: ticks.map(nightName)},
+     yaxis: {range: [0, Math.min(100, Math.max(50, ...actual, ...predicted) * 1.1)], ticksuffix: "%", nticks: 6}});
+  const sum = k => days.reduce((s, d) => s + d[k], 0);
+  $("history-cap").textContent = `Over ${days.length} days, ${sum("late")} of ${sum("n")} live readings were late (${pct(sum("late") / sum("n") * 100)}), against ${pct(sum("expected") / sum("n") * 100)} predicted. Each day is one pull covering a small number of trains, so single days jump around; the gap over many days says more.`;
+  fillTable("history-table", ["Date", "Trains compared", "Late", "Actual late", "Predicted late"], days.map((d, i) => [nightName(d.date) + ", " + d.date.slice(0, 4), d.n, d.late, pct(actual[i]), pct(predicted[i])]).reverse());
+}
+/* The published site keeps newer live data next to this page. Without it, the snapshot built into the page stays. */
+async function loadLive() {
+  if (!location.protocol.startsWith("http")) return;
+  const get = name => fetch(name, {cache: "no-store"}).then(r => r.ok ? r : Promise.reject());
+  const [live, past] = await Promise.allSettled([get("live.json").then(r => r.json()), get("live_history.csv").then(r => r.text())]);
+  const fresh = live.value;
+  if (fresh && Array.isArray(fresh.stations) && /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(fresh.pulled_at) && (!LIVE || fresh.pulled_at >= LIVE.pulled_at)) LIVE = fresh;
+  if (past.value) HISTORY = readHistory(past.value);
+  if (current === "everyday") { drawLive(); drawHistory(); } else drawn.delete("everyday");
 }
 function bars(id, names, values, labels, colors, hover, max, height) {
   draw(id, [{type: "bar", orientation: "h", y: names, x: values, text: labels, textposition: "outside", cliponaxis: false,
@@ -683,7 +737,7 @@ $("fc-station").onchange = e => { state.fcStation = e.target.value; drawForecast
 segment("fc-game", "fcGame", drawForecast);
 stationChoices();
 
-const PAGES = {everyday: [drawLines, drawHeat, drawLive, drawStarts, drawCost], games: [drawForecast, drawEffects, drawPascack]};
+const PAGES = {everyday: [drawLines, drawHeat, drawLive, drawHistory, drawStarts, drawCost], games: [drawForecast, drawEffects, drawPascack]};
 const CARDS = {everyday: "kpis", games: "kpis-games"};
 const names = Object.keys(PAGES), drawn = new Set(), tabs = [...document.querySelectorAll("nav button")];
 const nav = document.querySelector("nav"), stage = document.querySelector(".stage");
@@ -754,12 +808,11 @@ window.addEventListener("resize", stick);
 calm.addEventListener("change", setMotion);
 
 names.forEach(n => $("page-" + n).hidden = true);
-$("live-section").hidden = !LIVE;
-if (LIVE) $("live-lead").textContent = `Share of trains 6 or more minutes late. Pulled ${new Date(LIVE.pulled_at + ":00").toLocaleString("en-US", {weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit"})} Eastern`;
 drawKpis();
 drawGameKpis();
 drawEventCost();   // its cards must exist before the scroll effect is set up
 show(false);
+loadLive();
 stick();
 setMotion();
 countUp(CARDS[current]);

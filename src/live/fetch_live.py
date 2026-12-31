@@ -2,7 +2,8 @@
 
     python src/live/fetch_live.py
 
-Needs NJT_USERNAME and NJT_PASSWORD in a file called .env in the project folder.
+Needs NJT_USERNAME and NJT_PASSWORD, as environment variables (the daily GitHub run) or in a
+file called .env in the project folder (on your own computer).
 One run makes one call per station. The login token is kept in .njt_token.json and reused
 until NJ TRANSIT rejects it, because only a few new tokens are allowed per day.
 See README.md in this folder for the calls and limits.
@@ -68,7 +69,7 @@ def call(method, **fields):
         raise TokenRejected
     if message or not answer.ok or body is None:
         if method == "getToken":
-            raise LiveError("Login failed. Check NJT_USERNAME and NJT_PASSWORD in .env, and that the account is approved for RailData.")
+            raise LiveError("Login failed. Check NJT_USERNAME and NJT_PASSWORD, and that the account is approved for RailData.")
         raise LiveError(f"NJ TRANSIT's server could not answer {method} (status {answer.status_code}). Try again later.")
     return body
 
@@ -88,10 +89,11 @@ def new_token():
     if used >= MAX_NEW_TOKENS_PER_DAY:
         raise LiveError(f"Already logged in {used} times today. Stopping to stay under NJ TRANSIT's daily limit.")
 
-    env = {**dotenv_values(ROOT / ".env"), **os.environ}
-    username, password = env.get("NJT_USERNAME"), env.get("NJT_PASSWORD")
+    # Environment variables first, then .env
+    saved_env = dotenv_values(ROOT / ".env")
+    username, password = (os.environ.get(name) or saved_env.get(name) for name in ("NJT_USERNAME", "NJT_PASSWORD"))
     if not username or not password:
-        raise LiveError("NJT_USERNAME or NJT_PASSWORD is missing from .env.")
+        raise LiveError("NJT_USERNAME or NJT_PASSWORD was not found in the environment or in .env.")
     # Count the login before making it, so failed ones count too
     TOKEN_FILE.write_text(json.dumps({"day": today, "logins": used + 1}), encoding="utf-8")
     try:
@@ -99,7 +101,7 @@ def new_token():
     except TokenRejected:
         answer = {}
     if str(answer.get("Authenticated")).lower() != "true" or not answer.get("UserToken"):
-        raise LiveError("Login failed. Check NJT_USERNAME and NJT_PASSWORD in .env, and that the account is approved for RailData.")
+        raise LiveError("Login failed. Check NJT_USERNAME and NJT_PASSWORD, and that the account is approved for RailData.")
     TOKEN_FILE.write_text(json.dumps({"day": today, "logins": used + 1, "token": answer["UserToken"]}), encoding="utf-8")
     return answer["UserToken"]
 
@@ -184,7 +186,9 @@ def board_rows(boards, pulled_at):
 
 
 def check_station_names():
-    """Station names here that do not exist in data-processed."""
+    """Station names here that do not exist in data-processed (skipped where there is no such folder)."""
+    if not (PROCESSED_DIR / "clean.csv").exists():
+        return []
     used = pd.read_csv(PROCESSED_DIR / "clean.csv", usecols=["to"])["to"].unique()
     return [f"station: {name!r}" for name in STATIONS if name not in used]
 

@@ -23,6 +23,7 @@ from sklearn.preprocessing import OneHotEncoder
 
 from baseline import add_time_features
 from delay_spread import INBOUND, OUTBOUND
+from risk_levels import BENCHMARK, risk_level
 from settings import HOLDOUT_START, PROCESSED_DIR
 from weather import weather_group
 
@@ -31,13 +32,6 @@ BASIC = ["line", "station", "hour", "weekday", "peak", "weather"]
 # Adds direction: each line and direction gets its own daily pattern, and each
 # station can differ by direction
 IMPROVED = BASIC + ["line_direction_hour", "station_direction"]
-
-# The benchmark every later model must beat: the past average for the same place and hour
-BENCHMARK = ["station", "day_type", "hour", "direction"]
-
-# Risk levels, by predicted % of stops late
-MEDIUM_FROM = 15
-HIGH_FROM = 30
 
 
 def model_rows(df):
@@ -112,12 +106,6 @@ def place_effect(fitted, cells, by):
     places["predicted"] = chance @ (times["stops"] / times["stops"].sum()).to_numpy() * 100
     weighted = places["predicted"] * places["stops"]
     return (weighted.groupby(places[by]).sum() / places.groupby(by)["stops"].sum()).rename("predicted_pct_late")
-
-
-def risk_level(pct_late):
-    """Turn predicted % late into low, medium or high."""
-    return pd.cut(pct_late, [-np.inf, MEDIUM_FROM, HIGH_FROM, np.inf], right=False,
-                  labels=["low", "medium", "high"])
 
 
 def score_table(fitted, rows, inputs, min_stops=100, by=("station", "day_type", "hour")):

@@ -8,11 +8,33 @@ python src/live/score_live.py     # no calls: saves data-processed/live_snapshot
 python src/build_dashboard.py     # no calls: puts the saved snapshot on the dashboard
 ```
 
-`score_live.py` needs `data-processed/risk_scores_by_direction.csv`, which `python src/risk_model.py` creates.
+`score_live.py` uses `data-processed/risk_scores_by_direction.csv` (from `python src/risk_model.py`). Where that file is missing, as on GitHub, it uses `live/risk_lookup.csv`, a small copy with only the live stations. After rerunning the risk model, refresh the copy with `python src/live/export_lookup.py` and commit it.
+
+## Daily update
+
+`.github/workflows/live-check.yml` publishes the site in three cases:
+
+| Trigger | Pulls live data? |
+|---|---|
+| Weekdays at 22:30 UTC (5:30 pm in New York in winter, 6:30 pm in summer; GitHub can start late) | Yes |
+| Manual run from the Actions tab | Yes |
+| Push to `main` | No: it republishes the page with the current live data, to save logins |
+
+Each run does the following:
+
+1. `site_data.py restore` downloads the current `live.json` and `live_history.csv` from the site. A missing file means a new history. Any other problem stops the run and leaves the site as it is, so the history is never overwritten by an empty one.
+2. `fetch_live.py` and `score_live.py` take and score one snapshot. If this fails, the run shows a warning and publishes the previous files.
+3. `site_data.py update` writes the new `live.json` and adds the day to `live_history.csv`. A second pull on the same day replaces the first.
+4. The `docs/` folder is published with GitHub's Pages actions. Nothing is committed.
+
+The history exists only on the published site and in each run's `github-pages` artifact, which GitHub keeps for up to 90 days. Switching Pages back to publishing from a branch would remove it from the site.
 
 ## Credentials
 
-Request access at the [developer portal](https://developer.njtransit.com/registration/), then create a file called `.env` in the project folder:
+Request access at the [developer portal](https://developer.njtransit.com/registration/), then store the username and password in one of two places. The scripts look for environment variables first, then `.env`.
+
+- **On GitHub:** repository secrets named `NJT_USERNAME` and `NJT_PASSWORD` (Settings → Secrets and variables → Actions). Only the pull step of the workflow receives them.
+- **On your computer:** a file called `.env` in the project folder:
 
 ```
 NJT_USERNAME=your username
@@ -41,7 +63,7 @@ The GTFS-RAIL feeds are not needed: the board already gives the schedule and the
 | Fewer logins, with no number given; tokens last a number of hours and should be reused | Developer portal docs |
 | About 5 to 10 a day for logins and a few other calls | Not official: notes in the open-source [raildata](https://pkg.go.dev/github.com/jtarrio/raildata) client |
 
-To stay well inside these, the token is saved and reused until NJ TRANSIT rejects it, the script stops itself after 3 logins in a day, and it avoids `isValidToken` and `getStationSchedule`, which are reported to have very low limits.
+To stay well inside these, the GitHub run logs in once per pull (one a day, plus any manual runs). On your own computer, the token is saved and reused until NJ TRANSIT rejects it, the script stops itself after 3 logins in a day, and it avoids `isValidToken` and `getStationSchedule`, which are reported to have very low limits.
 
 The terms also require saying that data more than a minute old may not be real-time, and not implying that it is accurate or that NJ TRANSIT endorses the project.
 

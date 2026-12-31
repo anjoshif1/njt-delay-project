@@ -1,0 +1,72 @@
+name: Live check
+
+on:
+  schedule:
+    # Weekdays 22:30 UTC: 5:30 pm in New York in winter, 6:30 pm in summer
+    - cron: "30 22 * * 1-5"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One run at a time, so two runs never overwrite each other's history
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+
+      - name: Install packages for the live scripts
+        run: pip install --quiet -r src/live/requirements.txt
+
+      # Stops the run, leaving the site as it is, if the old history cannot be read
+      - name: Get the current live data from the site
+        run: python src/live/site_data.py restore
+
+      # A push only republishes the page, to save NJ TRANSIT logins
+      - name: Pull and score live trains
+        id: live
+        if: github.event_name != 'push'
+        continue-on-error: true
+        env:
+          NJT_USERNAME: ${{ secrets.NJT_USERNAME }}
+          NJT_PASSWORD: ${{ secrets.NJT_PASSWORD }}
+        run: |
+          python src/live/fetch_live.py
+          python src/live/score_live.py
+
+      - name: Add the new snapshot
+        if: steps.live.outcome == 'success'
+        run: python src/live/site_data.py update
+
+      - name: Note a failed pull
+        if: steps.live.outcome == 'failure'
+        run: echo "::warning::The live pull failed, so the site keeps its previous live data."
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs
+          # Also a backup of the history
+          retention-days: 90
+
+      - uses: actions/deploy-pages@v5
+        id: deploy

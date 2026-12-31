@@ -54,6 +54,7 @@ src/          pipeline (run_pipeline.py runs cleaning, events, weather, tagging 
 notebooks/    analysis with saved results, numbered in order
 dashboard/    interactive dashboard (single HTML file)
 docs/         copy of the dashboard served by GitHub Pages
+live/         small table of risk scores used by the live check
 ```
 
 ## Reproducing
@@ -75,9 +76,17 @@ python src/build_dashboard.py
 
 To rerun on newer data, set the input folder, output folder and training cutoff in `src/settings.py`, or as command-line options for `run_pipeline.py`. The notebooks and dashboard also contain text about the 2018-2019 results that would need rewriting. Season-specific inputs (kickoff times, holidays, other stadium events) are listed at the top of `src/build_events.py` and `src/tag_events.py`.
 
-### Live data check (optional)
+### Live check (updated on weekdays)
 
-The dashboard's "Live check" section uses one saved snapshot from NJ TRANSIT's RailData API. To take a new one, request [developer access](https://developer.njtransit.com/registration/) and put `NJT_USERNAME` and `NJT_PASSWORD` in a file called `.env` in the project folder. Credentials belong only in `.env`, which is in `.gitignore`; never put them in the repository.
+The dashboard's "Live check" compares NJ TRANSIT's live departure boards with the 2018–2019 risk scores. A GitHub Actions workflow, [`live-check.yml`](.github/workflows/live-check.yml), updates it each weekday around 5:30 pm New York time (6:30 pm during daylight saving time):
+
+1. Pull one snapshot from the RailData API and score it against [`live/risk_lookup.csv`](live/risk_lookup.csv), a small table of predicted late shares.
+2. Add the day to `live_history.csv`, which is kept on the published site. After five days the dashboard charts predicted against actual.
+3. Publish `docs/` with the new `live.json` and `live_history.csv`. Nothing is committed to the repository.
+
+If the pull fails, the site keeps its previous live data. Offline, the dashboard shows the snapshot saved when it was built.
+
+**Credentials:** request [developer access](https://developer.njtransit.com/registration/), then add `NJT_USERNAME` and `NJT_PASSWORD` as repository secrets (Settings → Secrets and variables → Actions). For local runs, put them in a file called `.env` in the project folder, which is in `.gitignore`. Never put them anywhere else in the repository.
 
 ```
 python src/live/fetch_live.py
@@ -85,7 +94,7 @@ python src/live/score_live.py
 python src/build_dashboard.py
 ```
 
-Without a snapshot, the section is hidden. Endpoints, limits and method are in [`src/live/README.md`](src/live/README.md).
+Endpoints, limits and method are in [`src/live/README.md`](src/live/README.md).
 
 ## Limitations
 

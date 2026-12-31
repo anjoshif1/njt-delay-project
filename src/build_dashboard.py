@@ -3,8 +3,9 @@
     python src/build_dashboard.py               rebuild the tables, then the page
     python src/build_dashboard.py --page-only   rebuild only the page, from the saved tables
 
-The "Live check" section uses the snapshot last saved by src/live/score_live.py. The page itself
-never contacts NJ TRANSIT. Without a snapshot the section is hidden.
+The "Live check" section starts with the snapshot last saved by src/live/score_live.py. On the
+published site the page then loads live.json and live_history.csv, which the daily GitHub run
+(.github/workflows/live-check.yml) puts next to it. The page itself never contacts NJ TRANSIT.
 
 The page is one file with Plotly and the data inside it, so it opens without the internet.
 GitHub Pages serves the copy in docs/index.html.
