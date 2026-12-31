@@ -11,7 +11,7 @@ It must contain:
     weather_newark_*.csv           NOAA daily weather covering every train date
 
 For a new season, also update by hand: KICKOFFS and LOOKED_UP_GAMES in build_events.py,
-and HOLIDAYS and EXCLUDE_FROM_COMPARISON in tag_events.py.
+EXCLUDE_FROM_COMPARISON in tag_events.py and HOLIDAYS in settings.py.
 
 Not included: boardings.csv (src/build_boardings.py), which was typed in from a scan,
 and the outputs of the notebooks.
@@ -34,7 +34,7 @@ def warn_about_holidays(raw_dir):
     years = {p.name[:4] for p in Path(raw_dir).glob(clean.RAW_PATTERN)}
     missing = sorted(years - {day[:4] for day in tag_events.HOLIDAYS})
     if missing:
-        print(f"WARNING: no holidays listed for {', '.join(missing)}. Update HOLIDAYS in tag_events.py.")
+        print(f"WARNING: no holidays listed for {', '.join(missing)}. Update HOLIDAYS in settings.py.")
 
 
 def run(raw_dir=RAW_DIR, out_dir=PROCESSED_DIR, train_before=HOLDOUT_START):

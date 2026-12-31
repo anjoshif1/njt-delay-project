@@ -20,11 +20,28 @@ python src/build_dashboard.py     # no calls: puts the saved snapshot on the das
 | Manual run from the Actions tab | Yes |
 | Push to `main` | No: it republishes the page with the current live data, to save logins |
 
+### What goes into the history
+
+Every pull updates `live.json`, the latest snapshot. `live_history.csv` is kept as a like-for-like weekday rush-hour record, so a pull is added only if all of these are true:
+
+- the run was started by the schedule, not by hand
+- the pull was between 5:00 and 8:00 pm New York time (GitHub can start a scheduled run late)
+- trains were on a normal weekday schedule: no weekends, and no dates in `HOLIDAYS` in `src/settings.py`
+- it is the first such pull of the day
+
+A scheduled run that is left out shows a warning on its page in the Actions tab. The rules are in `keep_rush_hour` in `site_data.py` and are applied to the whole file on every run, including pushes, so a pull that breaks them is also removed later. `TEST_DAY` removes the test pulls of December 30, 2026.
+
+`run_type` is `scheduled` or `manual` (every row kept is `scheduled`), and `pulled_at` is New York time.
+
+**Each December, add the next year's dates to `HOLIDAYS`** from [NJ TRANSIT's holiday list](https://www.njtransit.com/holidayservice), including the weekday on which a weekend holiday is observed. A run warns if the year has no dates. Days with a modified weekday schedule, such as Christmas Eve and New Year's Eve, are not on that list and are kept.
+
+### Steps
+
 Each run does the following:
 
-1. `site_data.py restore` downloads the current `live.json` and `live_history.csv` from the site. A missing file means a new history. Any other problem stops the run and leaves the site as it is, so the history is never overwritten by an empty one.
+1. `site_data.py restore` downloads the current `live.json` and `live_history.csv` from the site. A missing file means a new history. Any other problem stops the run and leaves the site as it is, so a failed download never wipes the history.
 2. `fetch_live.py` and `score_live.py` take and score one snapshot. If this fails, the run shows a warning and publishes the previous files.
-3. `site_data.py update` writes the new `live.json` and adds the day to `live_history.csv`. A second pull on the same day replaces the first.
+3. `site_data.py update` writes the new `live.json` and, if the rules above allow it, adds the day to `live_history.csv`.
 4. The `docs/` folder is published with GitHub's Pages actions. Nothing is committed.
 
 The history exists only on the published site and in each run's `github-pages` artifact, which GitHub keeps for up to 90 days. Switching Pages back to publishing from a branch would remove it from the site.

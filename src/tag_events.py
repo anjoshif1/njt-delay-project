@@ -24,23 +24,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from settings import PROCESSED_DIR, RAW_DIR
+from settings import HOLIDAYS, PROCESSED_DIR, RAW_DIR
 from weather import add_weather, load_weather
 
 # Window edges, in minutes from kickoff
 PRE_START = -180   # 3 hours before kickoff
 POST_START = 150   # 2.5 hours after kickoff
 POST_END = 300     # 5 hours after kickoff
-
-# Holidays with a reduced train schedule
-HOLIDAYS = [
-    "2018-09-03",  # Labor Day
-    "2018-11-22",  # Thanksgiving
-    "2018-12-25",  # Christmas Day
-    "2019-09-02",  # Labor Day
-    "2019-11-28",  # Thanksgiving
-    "2019-12-25",  # Christmas Day
-]
 
 # Days without an NFL game that still should not count as normal days
 EXCLUDE_FROM_COMPARISON = [

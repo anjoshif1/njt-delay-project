@@ -54,6 +54,8 @@ jobs:
           python src/live/fetch_live.py
           python src/live/score_live.py
 
+      # Every pull updates live.json. Only scheduled weekday pulls from 5 to 8 pm New York time
+      # join the history (rules in site_data.py)
       - name: Add the new snapshot
         if: steps.live.outcome == 'success'
         run: python src/live/site_data.py update

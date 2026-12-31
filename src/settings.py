@@ -1,4 +1,4 @@
-"""Project-wide settings: folders, the training cutoff and the cost of delay.
+"""Project-wide settings: folders, the training cutoff, holidays and the cost of delay.
 
 Source for the value of time: USDOT, Benefit-Cost Analysis Guidance for
 Discretionary Grant Programs (December 2025), Appendix A, Table A-2, in 2024
@@ -20,6 +20,33 @@ PROCESSED_DIR = ROOT / "data-processed"
 
 # Models train on dates before this and are tested from it on
 HOLDOUT_START = "2019-11-01"
+
+# Weekdays when NJ TRANSIT runs a holiday or weekend train schedule. Add new years here.
+HOLIDAYS = [
+    # 2018-2019: only the days in the data with clearly fewer trains. Columbus Day, Veterans Day
+    # and the day after Thanksgiving had about as many trains as a normal weekday.
+    "2018-09-03",  # Labor Day
+    "2018-11-22",  # Thanksgiving
+    "2018-12-25",  # Christmas Day
+    "2019-09-02",  # Labor Day
+    "2019-11-28",  # Thanksgiving
+    "2019-12-25",  # Christmas Day
+    # The live history starts on December 31, 2026. From then on: every holiday on NJ TRANSIT's list, https://www.njtransit.com/holidayservice
+    # (read December 30, 2026). The two observed dates are expected, not yet announced.
+    "2026-12-25",  # Christmas Day
+    "2027-01-01",  # New Year's Day
+    "2027-01-18",  # Martin Luther King Jr. Day
+    "2027-02-15",  # Presidents' Day
+    "2027-03-26",  # Good Friday
+    "2027-05-31",  # Memorial Day
+    "2027-07-05",  # Independence Day, observed (July 4 is a Sunday)
+    "2027-09-06",  # Labor Day
+    "2027-10-11",  # Columbus Day
+    "2027-11-11",  # Veterans Day
+    "2027-11-25",  # Thanksgiving
+    "2027-11-26",  # Day after Thanksgiving
+    "2027-12-24",  # Christmas Day, observed (December 25 is a Saturday)
+]
 
 # 261 weekdays in 2019 minus the six major holidays
 WEEKDAYS_PER_YEAR = 255

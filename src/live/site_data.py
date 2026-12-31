@@ -1,7 +1,10 @@
 """Keep live.json and live_history.csv going from one published site to the next.
 
     python src/live/site_data.py restore    copy both files from the published site into docs/
-    python src/live/site_data.py update     put the newest snapshot into both files in docs/
+    python src/live/site_data.py update     put the newest snapshot into the files in docs/
+
+Every snapshot goes into live.json. The history keeps only comparable weekday rush-hour pulls:
+see keep_rush_hour. Both steps apply its rules to the whole file. pulled_at is New York time.
 
 Used by .github/workflows/live-check.yml. Each publish replaces the whole site, so the history
 lives only there. If the old files cannot be read for any reason except not existing yet,
@@ -10,6 +13,7 @@ restore stops with an error, so that an empty history is never published over a 
 
 import io
 import json
+import os
 import shutil
 import sys
 import time
@@ -19,13 +23,18 @@ import pandas as pd
 import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from settings import PROCESSED_DIR, ROOT
+from settings import HOLIDAYS, PROCESSED_DIR, ROOT
 
 SITE = "https://anjoshif1.github.io/njt-delay-project/"
 DOCS = ROOT / "docs"
 SNAPSHOT = PROCESSED_DIR / "live_snapshot.json"
 LIVE, HISTORY = "live.json", "live_history.csv"
 KEY = ["date", "station"]
+
+# Only pulls between these New York times count, because GitHub can start a run hours late
+WINDOW = ("17:00", "20:00")
+# One-time clean-up: the only pulls on this day were evening tests started by hand
+TEST_DAY = "2026-12-30"
 
 
 def check(name, content):
@@ -63,26 +72,72 @@ def restore():
         else:
             (DOCS / name).write_bytes(content)
             print(f"{name}: restored")
+    if (DOCS / HISTORY).exists():
+        before = pd.read_csv(DOCS / HISTORY)
+        after = keep_rush_hour(before)
+        after.to_csv(DOCS / HISTORY, index=False, lineterminator="\n")
+        print(f"{HISTORY}: {len(before) - len(after)} row(s) removed, {after['date'].nunique()} day(s) kept")
 
 
-def add_day(history, snapshot):
-    """History with this snapshot added. A later pull on the same day replaces the earlier one."""
+def run_type():
+    """GitHub names what started a run. Anything but its schedule counts as manual."""
+    return "scheduled" if os.environ.get("GITHUB_EVENT_NAME") == "schedule" else "manual"
+
+
+def why_not(day, clock, kind):
+    """Why a pull does not belong in the history, or None if it does. clock is New York time, HH:MM."""
+    if day == TEST_DAY:
+        return "it was a test"
+    if kind != "scheduled":
+        return "it was started by hand"
+    if not WINDOW[0] <= clock <= WINDOW[1]:
+        return f"{clock} is outside {WINDOW[0]} to {WINDOW[1]} New York time"
+    if pd.Timestamp(day).day_of_week >= 5 or day in HOLIDAYS:
+        return "trains run a weekend or holiday schedule"
+    return None
+
+
+def keep_rush_hour(history):
+    """Drop pulls that do not belong, then keep only the first pull of each day."""
+    if "run_type" not in history:  # files from before this column existed
+        history = history.assign(run_type="manual")
+    history = history[["date", "pulled_at", "run_type"] + [c for c in history if c not in ("date", "pulled_at", "run_type")]]
+    good = [why_not(day, pulled[11:16], kind) is None
+            for day, pulled, kind in zip(history["date"], history["pulled_at"], history["run_type"])]
+    history = history[pd.Series(good, index=history.index, dtype=bool)]
+    first = history.groupby("date")["pulled_at"].transform("min")
+    return history[history["pulled_at"] == first].drop_duplicates(KEY).sort_values("date", kind="stable", ignore_index=True)
+
+
+def add_day(history, snapshot, kind):
+    """History with this snapshot added, if the rules allow it."""
     new = pd.DataFrame(snapshot["stations"])
     new.insert(0, "date", snapshot["pulled_at"][:10])
     new.insert(1, "pulled_at", snapshot["pulled_at"])
-    if history is None:
-        return new
-    both = pd.concat([history.astype(object), new.astype(object)], ignore_index=True)
-    return both.drop_duplicates(KEY, keep="last").sort_values("date", kind="stable", ignore_index=True)
+    new.insert(2, "run_type", kind)
+    if history is not None:
+        new = pd.concat([history.astype(object), new.astype(object)], ignore_index=True)
+    return keep_rush_hour(new)
 
 
 def update():
     snapshot = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
-    path = DOCS / HISTORY
-    history = add_day(pd.read_csv(path) if path.exists() else None, snapshot)
+    pulled_at, kind, path = snapshot["pulled_at"], run_type(), DOCS / HISTORY
+    history = add_day(pd.read_csv(path) if path.exists() else None, snapshot, kind)
     history.to_csv(path, index=False, lineterminator="\n")
     shutil.copyfile(SNAPSHOT, DOCS / LIVE)
-    print(f"{LIVE}: pulled {snapshot['pulled_at']}\n{HISTORY}: {history['date'].nunique()} day(s)")
+    print(f"{LIVE}: pulled {pulled_at} New York time, {kind} run")
+
+    day = pulled_at[:10]
+    reason = why_not(day, pulled_at[11:16], kind)
+    if reason is None and pulled_at not in set(history["pulled_at"]):
+        reason = "this day already has an earlier pull"
+    if reason:
+        # A scheduled run that is left out gets a warning on GitHub's run page
+        print(f"{'::warning::' if kind == 'scheduled' else ''}Not added to the history: {reason}.")
+    if day[:4] not in {holiday[:4] for holiday in HOLIDAYS}:
+        print(f"::warning::No holidays listed for {day[:4]}. Add them to HOLIDAYS in src/settings.py.")
+    print(f"{HISTORY}: {history['date'].nunique()} day(s)")
 
 
 if __name__ == "__main__":

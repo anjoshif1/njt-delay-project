@@ -146,6 +146,7 @@ select, .seg button { font: inherit; font-size: 15px; font-weight: 500; color: v
 .pulled { display: inline-block; font-size: 15px; line-height: 1.4; color: var(--soft); background: var(--raise); border: 1px solid var(--blue); border-radius: 18px; padding: 6px 15px; margin-bottom: 14px; }
 .pulled b { color: var(--ink); }
 #live-history h3 { margin-top: 26px; font-size: 17px; }
+#live-history h3 + .cap { margin: 2px 0 12px; }
 
 /* Tables */
 table { border-collapse: collapse; font-size: 14.5px; width: 100%; }
@@ -252,11 +253,12 @@ footer a.chip { display: inline-block; }
     <p class="cap">Obtained from NJ TRANSIT and saved at the time shown above, so it is not real-time data.</p>
     <details><summary>Show the numbers</summary><div class="scroll" id="live-table"></div></details>
     <div id="live-history" hidden>
-      <h3>Predicted and actual late share, day by day</h3>
+      <h3>History: weekday rush hour, 5&ndash;8 PM</h3>
+      <p class="cap" id="history-days"></p>
       <div class="legend" id="history-legend"></div>
       <div id="history"></div>
       <p class="cap" id="history-cap"></p>
-      <details><summary>Show the numbers</summary><div class="scroll" id="history-table"></div></details>
+      <details id="history-more"><summary>Show the numbers</summary><div class="scroll" id="history-table"></div></details>
     </div>
     </div></div>
   </div></div>
@@ -378,7 +380,7 @@ footer a.chip { display: inline-block; }
 <script>
 const RAW = /*__DATA__*/;
 let LIVE = /*__LIVE__*/;   // snapshot saved at build time, or null; live.json replaces it if it can be loaded
-let HISTORY = [];          // one entry per day, from live_history.csv
+let HISTORY = null;        // one entry per day, from live_history.csv, or null if it was not loaded
 const HISTORY_FROM = 5;    // days needed before the history chart is shown
 const T = Object.fromEntries(Object.entries(RAW).map(([name, t]) =>
   [name, t.rows.map(r => Object.fromEntries(t.columns.map((c, i) => [c, r[i]])))]));
@@ -568,8 +570,12 @@ function readHistory(text) {
   return Object.values(days).sort((a, b) => a.date < b.date ? -1 : 1);
 }
 function drawHistory() {
+  $("live-history").hidden = !HISTORY;
+  if (!HISTORY) return;
   const days = HISTORY, show = days.length >= HISTORY_FROM;
-  $("live-history").hidden = !show;
+  $("history-days").innerHTML = `<b>${days.length} ${days.length === 1 ? "day" : "days"} included.</b> ` +
+    (show ? "Predicted and actual late share, one automatic pull per day. Holidays are left out." : `One automatic pull is added each weekday, except holidays. The chart appears after ${HISTORY_FROM} days.`);
+  ["history", "history-legend", "history-cap", "history-more"].forEach(id => $(id).hidden = !show);
   if (!show) return;
   const actual = days.map(d => d.late / d.n * 100), predicted = days.map(d => d.expected / d.n * 100);
   legend("history-legend", [[stroke("--blue", "6 4"), "Predicted from 2018\u20132019"], [stroke("--ink"), "Actual: live trains 6+ minutes late"]]);
@@ -581,7 +587,7 @@ function drawHistory() {
     {height: 260, margin: {l: 10, r: 24, t: 14, b: 34}, xaxis: {type: "date", showgrid: false, tickvals: ticks, ticktext: ticks.map(nightName)},
      yaxis: {range: [0, Math.min(100, Math.max(50, ...actual, ...predicted) * 1.1)], ticksuffix: "%", nticks: 6}});
   const sum = k => days.reduce((s, d) => s + d[k], 0);
-  $("history-cap").textContent = `Over ${days.length} days, ${sum("late")} of ${sum("n")} live readings were late (${pct(sum("late") / sum("n") * 100)}), against ${pct(sum("expected") / sum("n") * 100)} predicted. Each day is one pull covering a small number of trains, so single days jump around; the gap over many days says more.`;
+  $("history-cap").textContent = `Over ${days.length} days, ${sum("late")} of ${sum("n")} live readings were late (${pct(sum("late") / sum("n") * 100)}), against ${pct(sum("expected") / sum("n") * 100)} predicted. Each pull covers a small number of trains, so single days jump around; the gap over many days says more.`;
   fillTable("history-table", ["Date", "Trains compared", "Late", "Actual late", "Predicted late"], days.map((d, i) => [nightName(d.date) + ", " + d.date.slice(0, 4), d.n, d.late, pct(actual[i]), pct(predicted[i])]).reverse());
 }
 /* The published site keeps newer live data next to this page. Without it, the snapshot built into the page stays. */
@@ -591,7 +597,7 @@ async function loadLive() {
   const [live, past] = await Promise.allSettled([get("live.json").then(r => r.json()), get("live_history.csv").then(r => r.text())]);
   const fresh = live.value;
   if (fresh && Array.isArray(fresh.stations) && /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(fresh.pulled_at) && (!LIVE || fresh.pulled_at >= LIVE.pulled_at)) LIVE = fresh;
-  if (past.value) HISTORY = readHistory(past.value);
+  if (past.value?.startsWith("date,")) HISTORY = readHistory(past.value);
   if (current === "everyday") { drawLive(); drawHistory(); } else drawn.delete("everyday");
 }
 function bars(id, names, values, labels, colors, hover, max, height) {

@@ -81,7 +81,7 @@ To rerun on newer data, set the input folder, output folder and training cutoff 
 The dashboard's "Live check" compares NJ TRANSIT's live departure boards with the 2018–2019 risk scores. A GitHub Actions workflow, [`live-check.yml`](.github/workflows/live-check.yml), updates it each weekday around 5:30 pm New York time (6:30 pm during daylight saving time):
 
 1. Pull one snapshot from the RailData API and score it against [`live/risk_lookup.csv`](live/risk_lookup.csv), a small table of predicted late shares.
-2. Add the day to `live_history.csv`, which is kept on the published site. After five days the dashboard charts predicted against actual.
+2. Add the day to `live_history.csv`, which is kept on the published site. Only scheduled pulls between 5 and 8 pm on normal weekdays count; manual runs and holidays update the snapshot only. After five days the dashboard charts predicted against actual.
 3. Publish `docs/` with the new `live.json` and `live_history.csv`. Nothing is committed to the repository.
 
 If the pull fails, the site keeps its previous live data. Offline, the dashboard shows the snapshot saved when it was built.
