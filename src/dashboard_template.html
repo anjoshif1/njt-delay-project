@@ -349,7 +349,8 @@ footer a.chip { display: inline-block; }
       <li><b>Late means 6 or more minutes behind schedule, counted at every stop.</b> NJ TRANSIT's published on-time figures count each train once, at its last stop, so the two should not be compared.</li>
       <li><b>Arrivals at the end of the line cannot be used.</b> At New York Penn, Hoboken and other last stops the recorded times are estimates, so delay picked up in the final stretch is missing.</li>
       <li><b>November 4, 2019 is a mixed-cause day.</b> A Monday night game fell on the first day of a new timetable, and trains ran late across the network. It stays in the data, and results that depend on it are also given without it.</li>
-      <li><b>Game effects are patterns, not proof of cause.</b> There were 40 games, only 11 of them on weeknights.</li>
+      <li><b>Game effects are patterns, not proof of cause.</b> They are based on 39 games, only 11 of them on weeknights.</li>
+      <li><b>Seven days are left out because most or many trains are missing from the data:</b> October 31 and December 26 to 31, 2018, when only 40% to 66% of the usual trains were recorded. This includes one game, Cowboys at Giants on December 30, 2018.</li>
       <li><b>The Raritan Valley Line is less certain:</b> only about 70% of its records are usable.</li>
       <li><b>Cost</b> is delay minutes x estimated riders x $20.10 an hour, USDOT's value of personal travel time (2024 dollars). Riders are estimated from NJ TRANSIT's FY2019 weekday boardings and trips by line.</li>
     </ul>
@@ -687,7 +688,7 @@ function drawEffects() {
 }
 function otherLines() {
   const faster = T.event_effects.filter(r => r.games_included !== "All games" && !r.shares_stadium_track && r.evidence === "clear" && r.extra_delay_min < 0 && r.window_order > 0);
-  return faster.length ? `In that version ${[...new Set(faster.map(r => short(r.line)))].join(" and ")} ran about a minute closer to schedule than usual before weeknight games. We have no explanation for that, and with this many comparisons some will stand out by chance.` : "";
+  return faster.length ? `In that version ${[...new Set(faster.map(r => short(r.line)))].join(", ").replace(/, ([^,]*)$/, " and $1")} ran about a minute closer to schedule than usual before weeknight games. We have no explanation for that, and with this many comparisons some will stand out by chance.` : "";
 }
 const DASH = ["solid", "dash", "dot"], DASH_SVG = ["", "7 4", "2 4"];
 function drawPascack() {

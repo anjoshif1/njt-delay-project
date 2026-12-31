@@ -29,11 +29,11 @@ A stop counts as late at 6 or more minutes behind schedule, in line with NJ TRAN
 | Where delays start | Secaucus Upper Level, Newark Broad Street and Newark Penn: 26% of all delay starts |
 | Cost to weekday riders | About $130 million a year (range $90–140 million) |
 
-**MetLife game days** (40 NFL home games)
+**MetLife game days** (39 NFL home games; a 40th is left out because most of that day's train data is missing)
 
 - Only the three lines that share track with the stadium shuttle (Main, Bergen County and Pascack Valley) are clearly slowed: trains run an average of 1.5 to 2 extra minutes late before weeknight games.
 - On Pascack Valley, trains 1647 and 1636 averaged 11 and 14 minutes late after 2019 Monday night games, against 1 and 2 minutes on normal Mondays.
-- The cost to regular riders is about $6,700 per weeknight game and $44,000 per season: a targeted operations issue rather than a budget one.
+- The cost to regular riders is about $6,700 per weeknight game and $43,000 per season: a targeted operations issue rather than a budget one.
 
 **Prediction**
 
@@ -102,9 +102,10 @@ Endpoints, limits and method are in [`src/live/README.md`](src/live/README.md).
 - Public, scraped data rather than NJ TRANSIT's internal records.
 - End-of-line arrivals are recorded as estimates and cannot be used.
 - The late share counts every stop, so it is not comparable with NJ TRANSIT's published on-time performance, which scores each train at its final stop.
-- Game effects are associations, not proof of cause; only 11 of the 40 games were on weeknights.
+- Game effects are associations, not proof of cause; only 11 of the 39 games were on weeknights.
 - November 4, 2019 coincided with a timetable change and network-wide delays; results are also reported without it.
 - Only about 70% of Raritan Valley Line records are usable, so its results are less certain.
+- Seven days are excluded because the public feed recorded only 40% to 66% of the usual number of trains: October 31, 2018 and December 26, 27, 28, 29, 30 and 31, 2018. This removes one game (Cowboys at Giants, December 30, 2018), leaving 39.
 - The Atlantic City Line and Princeton Shuttle are excluded because of gaps in the 2018 data.
 
 ## Data sources

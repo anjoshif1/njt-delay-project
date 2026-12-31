@@ -3,7 +3,8 @@
 These CSVs hold the same numbers as the web dashboard (`dashboard/index.html`). Both are rebuilt by
 `python src/build_dashboard.py`, so do not edit the files by hand.
 
-- Data covers August to December 2018 and 2019. **Late** means 6 or more minutes behind schedule.
+- Data covers August to December 2018 and 2019, without seven days when many trains are missing from the source (October 31
+  and December 26 to 31, 2018). That leaves 299 days and 39 of the 40 games. **Late** means 6 or more minutes behind schedule.
 - Numbers are plain. Columns with `pct` are percentages from 0 to 100, so 22.6 means 22.6%. `min` is minutes and `usd` is dollars.
 - Set columns ending in `_order` as the "Sort by column" for the matching text column.
 
@@ -49,6 +50,6 @@ A station can be on several lines, so `station` repeats in `stations.csv`. The c
   noise check and is not on the web page.
 - **`station_hour_risk`:** the score covers all lines at a station together. Levels are low (under 15% late), medium (15 to
   30%) and high (30% or more). Terminals are missing because arrival times there are only estimates.
-- **`cost_by_line`:** the lines add up to about $135 million. The figure to quote is about $130 million, range $90 to $140
+- **`cost_by_line`:** the lines add up to about $136 million. The figure to quote is about $130 million, range $90 to $140
   million (`headline_numbers`), because most other assumptions give a lower total.
 - **`pascack_monday_trains`:** stops with only estimated times are left out, so some nights have fewer stops.

@@ -16,7 +16,8 @@ Columns added:
                           no_event on other days, blank if a game-day row has no
                           scheduled time
     is_comparison_day     True if the day can stand in for a normal day
-tagged.csv also gets the weather columns described in weather.py.
+tagged.csv also gets the weather columns described in weather.py. It leaves out PARTIAL_DATA_DAYS
+(settings.py), so nothing after this step uses them. clean.csv still has every day.
 """
 
 from pathlib import Path
@@ -24,7 +25,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from settings import HOLIDAYS, PROCESSED_DIR, RAW_DIR
+from settings import HOLIDAYS, MIN_DAY_COVERAGE, PARTIAL_DATA_DAYS, PROCESSED_DIR, RAW_DIR
 from weather import add_weather, load_weather
 
 # Window edges, in minutes from kickoff
@@ -95,6 +96,15 @@ def tag_events(df, events, exclude=EXCLUDE_FROM_COMPARISON):
     return df
 
 
+def low_coverage_days(df):
+    """Days with under MIN_DAY_COVERAGE of the usual trains for that month and kind of day."""
+    days = df.groupby("date")["train_id"].nunique().rename("trains").reset_index()
+    kind = days["date"].dt.day_of_week.map({5: "Saturday", 6: "Sunday"}).fillna("weekday")
+    days["normal"] = days.groupby([days["date"].dt.to_period("M"), kind])["trains"].transform("median")
+    days["pct_of_normal"] = (days["trains"] / days["normal"] * 100).round(1)
+    return days[days["pct_of_normal"] < MIN_DAY_COVERAGE * 100].reset_index(drop=True)
+
+
 def main(raw_dir=RAW_DIR, out_dir=PROCESSED_DIR):
     out_dir = Path(out_dir)
     df = pd.read_csv(
@@ -102,6 +112,13 @@ def main(raw_dir=RAW_DIR, out_dir=PROCESSED_DIR):
         dtype={"train_id": str},
         parse_dates=["date", "scheduled_time", "actual_time"],
     )
+    low = low_coverage_days(df)
+    low["listed as"] = np.select([low["date"].isin(pd.to_datetime(PARTIAL_DATA_DAYS)), low["date"].isin(pd.to_datetime(HOLIDAYS))],
+                                 ["partial data, left out", "holiday timetable, kept"], default="NOT LISTED, check this day")
+    print(f"Days with under {MIN_DAY_COVERAGE:.0%} of the usual trains:")
+    print(low.to_string(index=False) if len(low) else "none")
+    df = df[~df["date"].isin(pd.to_datetime(PARTIAL_DATA_DAYS))]
+
     events = pd.read_csv(out_dir / "events.csv")
     tagged = add_weather(tag_events(df, events), load_weather(raw_dir))
 

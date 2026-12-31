@@ -11,7 +11,8 @@ It must contain:
     weather_newark_*.csv           NOAA daily weather covering every train date
 
 For a new season, also update by hand: KICKOFFS and LOOKED_UP_GAMES in build_events.py,
-EXCLUDE_FROM_COMPARISON in tag_events.py and HOLIDAYS in settings.py.
+EXCLUDE_FROM_COMPARISON in tag_events.py, and HOLIDAYS and PARTIAL_DATA_DAYS in settings.py
+(the tagging step lists days with too few trains).
 
 Not included: boardings.csv (src/build_boardings.py), which was typed in from a scan,
 and the outputs of the notebooks.

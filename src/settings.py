@@ -48,6 +48,22 @@ HOLIDAYS = [
     "2027-12-24",  # Christmas Day, observed (December 25 is a Saturday)
 ]
 
+# Days when the public feed recorded only part of the trains. They are left out of tagged.csv,
+# so out of every result. Found by comparing each day's train count with the median for the same
+# month and kind of day (weekday, Saturday, Sunday): these are the days under 80%, apart from the
+# HOLIDAYS above, which ran a complete holiday timetable. low_coverage_days in tag_events.py
+# repeats the check.
+PARTIAL_DATA_DAYS = [
+    "2018-10-31",  # 418 trains, 66% of normal: most trains before 10 am are missing
+    "2018-12-26",  # 409 trains, 66%. From here to December 31 some lines are nearly complete
+    "2018-12-27",  # 276 trains, 45%    and others almost empty, at all hours
+    "2018-12-28",  # 285 trains, 46%
+    "2018-12-29",  # 123 trains, 40%
+    "2018-12-30",  # 126 trains, 42%. Also a game day (Cowboys at Giants)
+    "2018-12-31",  # 300 trains, 49%
+]
+MIN_DAY_COVERAGE = 0.8
+
 # 261 weekdays in 2019 minus the six major holidays
 WEEKDAYS_PER_YEAR = 255
 
