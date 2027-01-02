@@ -12,24 +12,29 @@ python src/build_dashboard.py     # no calls: puts the saved snapshot on the das
 
 ## Daily update
 
-`.github/workflows/live-check.yml` publishes the site in three cases:
+`.github/workflows/live-check.yml` publishes the site in four cases:
 
-| Trigger | Pulls live data? |
-|---|---|
-| Weekdays at 22:30 UTC (5:30 pm in New York in winter, 6:30 pm in summer; GitHub can start late) | Yes |
-| Manual run from the Actions tab | Yes |
-| Push to `main` | No: it republishes the page with the current live data, to save logins |
+| Trigger | `run_type` | Pulls live data? |
+|---|---|---|
+| Outside timer, weekdays at 5:15 and 5:45 pm New York time ([setup](#set-up-the-outside-timer)) | `scheduled` | If needed |
+| GitHub's schedule, five times each weekday, as a backup | `scheduled` | If needed |
+| Manual run from the Actions tab | `manual` | Yes |
+| Push to `main` | none | No |
+
+"If needed" means it is the PM peak of a normal weekday and today is not in the history yet. Otherwise the run skips the NJ TRANSIT login and only republishes the site with its current live data. If the 5:15 pull fails, the 5:45 run tries again.
+
+GitHub's schedule is only a backup because it can start hours late. Its times are in UTC, so they fall between 4:07 and 6:47 pm in New York in winter and between 5:07 and 7:47 pm in summer. On a day when GitHub is on time in winter, its 4:07 pm run makes the day's pull and the timer finds it done.
 
 ### What goes into the history
 
-Every pull updates `live.json`, the latest snapshot. `live_history.csv` is kept as a like-for-like weekday rush-hour record, so a pull is added only if all of these are true:
+Every pull updates `live.json`, the latest snapshot. `live_history.csv` is kept as a like-for-like weekday PM-peak record, so a pull is added only if all of these are true:
 
-- the run was started by the schedule, not by hand
-- the pull was between 5:00 and 8:00 pm New York time (GitHub can start a scheduled run late)
+- the run was started by the timer or the schedule, not by hand
+- the pull was in the PM peak, 4:00 to 6:59 pm New York time. This is `PM_PEAK` in `src/baseline.py`, the same hours as in the 2018–2019 analysis
 - trains were on a normal weekday schedule: no weekends, and no dates in `HOLIDAYS` in `src/settings.py`
 - it is the first such pull of the day
 
-A scheduled run that is left out shows a warning on its page in the Actions tab. The rules are in `keep_rush_hour` in `site_data.py` and are applied to the whole file on every run, including pushes, so a pull that breaks them is also removed later. `TEST_DAY` removes the test pulls of December 30, 2026.
+A run that skips its pull says why on its page in the Actions tab. The rules are in `keep_rush_hour` in `site_data.py` and are applied to the whole file on every run, including pushes, so a pull that breaks them is also removed later. `TEST_DAY` removes the test pulls of December 30, 2026.
 
 `run_type` is `scheduled` or `manual` (every row kept is `scheduled`), and `pulled_at` is New York time.
 
@@ -40,11 +45,68 @@ A scheduled run that is left out shows a warning on its page in the Actions tab.
 Each run does the following:
 
 1. `site_data.py restore` downloads the current `live.json` and `live_history.csv` from the site. A missing file means a new history. Any other problem stops the run and leaves the site as it is, so a failed download never wipes the history.
-2. `fetch_live.py` and `score_live.py` take and score one snapshot. If this fails, the run shows a warning and publishes the previous files.
-3. `site_data.py update` writes the new `live.json` and, if the rules above allow it, adds the day to `live_history.csv`.
-4. The `docs/` folder is published with GitHub's Pages actions. Nothing is committed.
+2. `site_data.py plan` decides whether to pull, using the rules above and the history just downloaded.
+3. If so, `fetch_live.py` and `score_live.py` take and score one snapshot. If this fails, the run shows a warning and publishes the previous files.
+4. `site_data.py update` writes the new `live.json` and, if the rules above allow it, adds the day to `live_history.csv`.
+5. The `docs/` folder is published with GitHub's Pages actions. If that fails, the run waits 60 seconds and tries once more. Nothing is committed.
 
 The history exists only on the published site and in each run's `github-pages` artifact, which GitHub keeps for up to 90 days. Switching Pages back to publishing from a branch would remove it from the site.
+
+## Set up the outside timer
+
+[cron-job.org](https://cron-job.org) is a free service that calls a web address at set times. Here it asks GitHub to start the workflow.
+
+### 1. Create a GitHub token
+
+The token lets the timer start the workflow. On GitHub:
+
+1. Open your profile picture → **Settings** → **Developer settings** → **Personal access tokens** → **Fine-grained tokens** → **Generate new token**.
+2. Give it a name, such as `live-check-timer`, and an expiration date. Put the date in your calendar: the timer stops working when the token expires.
+3. **Resource owner:** your own account.
+4. **Repository access:** **Only select repositories**, then choose `njt-delay-project`.
+5. **Permissions → Repository permissions → Actions: Read and write.** GitHub adds read-only **Metadata** itself. Leave everything else at no access.
+6. Click **Generate token** and copy it. GitHub shows it only once.
+
+This token can start, cancel and re-run workflows in this one repository. It cannot change code or read the repository secrets. **Paste it only into cron-job.org. Never put it in this repository.** If it leaks, delete it on the same GitHub page and make a new one.
+
+### 2. Create the cron job
+
+| Setting | Value |
+|---|---|
+| URL | `https://api.github.com/repos/anjoshif1/njt-delay-project/actions/workflows/live-check.yml/dispatches` |
+| Schedule | Custom: Monday to Friday, hour 17, minutes 15 and 45 |
+| Time zone | `America/New_York`, so daylight saving time is handled |
+| Request method | `POST` |
+| Notifications | On when the job fails, so an expired token is noticed |
+
+Headers:
+
+| Name | Value |
+|---|---|
+| `Accept` | `application/vnd.github+json` |
+| `Authorization` | `Bearer YOUR_TOKEN` |
+| `X-GitHub-Api-Version` | `2026-03-10` |
+| `Content-Type` | `application/json` |
+
+Request body:
+
+```json
+{"ref": "main", "inputs": {"trigger": "timer"}}
+```
+
+### 3. Test it
+
+Use cron-job.org's test run. GitHub should answer **200**, and a new "Live check" run should appear in the Actions tab. Outside the PM peak, that run skips the NJ TRANSIT login and only republishes the site, so testing then is safe.
+
+| Answer | Likely cause |
+|---|---|
+| 401 | The token is wrong or expired, or `Bearer ` is missing |
+| 403 or 404 | The token does not cover this repository, lacks Actions: Read and write, or the URL has a typo |
+| 422 | The body is wrong: check `ref` and `trigger` |
+
+The request format is from GitHub's [workflow dispatch documentation](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event).
+
+GitHub turns off the backup schedule after 60 days without activity in a public repository. If that happens, turn it back on in the Actions tab.
 
 ## Credentials
 
@@ -80,7 +142,7 @@ The GTFS-RAIL feeds are not needed: the board already gives the schedule and the
 | Fewer logins, with no number given; tokens last a number of hours and should be reused | Developer portal docs |
 | About 5 to 10 a day for logins and a few other calls | Not official: notes in the open-source [raildata](https://pkg.go.dev/github.com/jtarrio/raildata) client |
 
-To stay well inside these, the GitHub run logs in once per pull (one a day, plus any manual runs). On your own computer, the token is saved and reused until NJ TRANSIT rejects it, the script stops itself after 3 logins in a day, and it avoids `isValidToken` and `getStationSchedule`, which are reported to have very low limits.
+To stay well inside these, the GitHub run logs in once per pull (normally one a day, plus any manual runs). On your own computer, the token is saved and reused until NJ TRANSIT rejects it, the script stops itself after 3 logins in a day, and it avoids `isValidToken` and `getStationSchedule`, which are reported to have very low limits.
 
 The terms also require saying that data more than a minute old may not be real-time, and not implying that it is accurate or that NJ TRANSIT endorses the project.
 

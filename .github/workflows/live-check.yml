@@ -1,10 +1,23 @@
 name: Live check
 
 on:
-  schedule:
-    # Weekdays 22:30 UTC: 5:30 pm in New York in winter, 6:30 pm in summer
-    - cron: "30 22 * * 1-5"
+  # Main trigger: cron-job.org sends trigger=timer on weekdays at 5:15 and 5:45 pm New York time
+  # (setup in src/live/README.md). Runs started by hand keep "manual".
   workflow_dispatch:
+    inputs:
+      trigger:
+        description: Leave as manual. Only the outside timer uses timer.
+        type: choice
+        options: [manual, timer]
+        default: manual
+  # Backup, because GitHub can start these hours late. Times are UTC and cover the PM peak
+  # (4 to 7 pm in New York) in winter and summer. Runs that are not needed skip the login.
+  schedule:
+    - cron: "7 21 * * 1-5"
+    - cron: "47 21 * * 1-5"
+    - cron: "27 22 * * 1-5"
+    - cron: "7 23 * * 1-5"
+    - cron: "47 23 * * 1-5"
   push:
     branches: [main]
 
@@ -21,10 +34,12 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.retry.outputs.page_url }}
+    env:
+      TRIGGER: ${{ inputs.trigger }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -42,10 +57,16 @@ jobs:
       - name: Get the current live data from the site
         run: python src/live/site_data.py restore
 
-      # A push only republishes the page, to save NJ TRANSIT logins
+      # Timer and scheduled runs pull only in the PM peak of a normal weekday that has no row yet.
+      # A push never pulls. Both save NJ TRANSIT logins.
+      - name: Decide whether to pull
+        id: plan
+        if: github.event_name != 'push'
+        run: python src/live/site_data.py plan
+
       - name: Pull and score live trains
         id: live
-        if: github.event_name != 'push'
+        if: steps.plan.outputs.pull == 'true'
         continue-on-error: true
         env:
           NJT_USERNAME: ${{ secrets.NJT_USERNAME }}
@@ -54,8 +75,8 @@ jobs:
           python src/live/fetch_live.py
           python src/live/score_live.py
 
-      # Every pull updates live.json. Only scheduled weekday pulls from 5 to 8 pm New York time
-      # join the history (rules in site_data.py)
+      # Every pull updates live.json. Only the first automatic PM-peak pull of a normal weekday
+      # joins the history (rules in site_data.py)
       - name: Add the new snapshot
         if: steps.live.outcome == 'success'
         run: python src/live/site_data.py update
@@ -72,3 +93,13 @@ jobs:
 
       - uses: actions/deploy-pages@v5
         id: deploy
+        continue-on-error: true
+
+      # GitHub sometimes cannot find the new artifact right after the upload
+      - name: Wait before trying the deploy again
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 60
+
+      - uses: actions/deploy-pages@v5
+        id: retry
+        if: steps.deploy.outcome == 'failure'

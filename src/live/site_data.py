@@ -1,10 +1,11 @@
 """Keep live.json and live_history.csv going from one published site to the next.
 
     python src/live/site_data.py restore    copy both files from the published site into docs/
+    python src/live/site_data.py plan       decide whether this run should pull live data
     python src/live/site_data.py update     put the newest snapshot into the files in docs/
 
-Every snapshot goes into live.json. The history keeps only comparable weekday rush-hour pulls:
-see keep_rush_hour. Both steps apply its rules to the whole file. pulled_at is New York time.
+Every snapshot goes into live.json. The history keeps only comparable weekday PM-peak pulls:
+see keep_rush_hour. restore and update apply its rules to the whole file. Times are New York time.
 
 Used by .github/workflows/live-check.yml. Each publish replaces the whole site, so the history
 lives only there. If the old files cannot be read for any reason except not existing yet,
@@ -23,6 +24,7 @@ import pandas as pd
 import requests
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from baseline import PM_PEAK
 from settings import HOLIDAYS, PROCESSED_DIR, ROOT
 
 SITE = "https://anjoshif1.github.io/njt-delay-project/"
@@ -31,8 +33,6 @@ SNAPSHOT = PROCESSED_DIR / "live_snapshot.json"
 LIVE, HISTORY = "live.json", "live_history.csv"
 KEY = ["date", "station"]
 
-# Only pulls between these New York times count, because GitHub can start a run hours late
-WINDOW = ("17:00", "20:00")
 # One-time clean-up: the only pulls on this day were evening tests started by hand
 TEST_DAY = "2026-12-30"
 
@@ -80,8 +80,10 @@ def restore():
 
 
 def run_type():
-    """GitHub names what started a run. Anything but its schedule counts as manual."""
-    return "scheduled" if os.environ.get("GITHUB_EVENT_NAME") == "schedule" else "manual"
+    """scheduled for GitHub's schedule and the outside timer, which sends trigger=timer. Otherwise manual."""
+    event, trigger = os.environ.get("GITHUB_EVENT_NAME"), os.environ.get("TRIGGER")
+    timer = event == "workflow_dispatch" and trigger == "timer"
+    return "scheduled" if event == "schedule" or timer else "manual"
 
 
 def why_not(day, clock, kind):
@@ -90,8 +92,8 @@ def why_not(day, clock, kind):
         return "it was a test"
     if kind != "scheduled":
         return "it was started by hand"
-    if not WINDOW[0] <= clock <= WINDOW[1]:
-        return f"{clock} is outside {WINDOW[0]} to {WINDOW[1]} New York time"
+    if not PM_PEAK[0] <= int(clock[:2]) <= PM_PEAK[1]:
+        return f"{clock} is outside the PM peak, {PM_PEAK[0]}:00 to {PM_PEAK[1]}:59 New York time"
     if pd.Timestamp(day).day_of_week >= 5 or day in HOLIDAYS:
         return "trains run a weekend or holiday schedule"
     return None
@@ -120,6 +122,26 @@ def add_day(history, snapshot, kind):
     return keep_rush_hour(new)
 
 
+def why_skip(now, kind, history):
+    """Why an automatic run should not log in to NJ TRANSIT, or None if it should. Manual runs always pull."""
+    if kind == "manual":
+        return None
+    day = f"{now:%Y-%m-%d}"
+    if history is not None and day in set(history["date"]):
+        return "today is already in the history"
+    return why_not(day, f"{now:%H:%M}", kind)
+
+
+def plan():
+    """Tell the workflow whether to pull. Run after restore, so the history is the published one."""
+    path = DOCS / HISTORY
+    reason = why_skip(pd.Timestamp.now("America/New_York"), run_type(), pd.read_csv(path) if path.exists() else None)
+    print(f"::notice::No live pull: {reason}." if reason else "Pulling live data.")
+    if "GITHUB_OUTPUT" in os.environ:
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+            output.write(f"pull={'false' if reason else 'true'}\n")
+
+
 def update():
     snapshot = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
     pulled_at, kind, path = snapshot["pulled_at"], run_type(), DOCS / HISTORY
@@ -141,7 +163,7 @@ def update():
 
 
 if __name__ == "__main__":
-    steps = {"restore": restore, "update": update}
+    steps = {"restore": restore, "plan": plan, "update": update}
     if len(sys.argv) != 2 or sys.argv[1] not in steps:
-        sys.exit("Use: python src/live/site_data.py restore | update")
+        sys.exit("Use: python src/live/site_data.py restore | plan | update")
     steps[sys.argv[1]]()

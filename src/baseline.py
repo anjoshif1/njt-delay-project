@@ -9,6 +9,8 @@ import pandas as pd
 from tag_events import HOLIDAYS
 
 LATE_MINUTES = 6  # late = 6+ minutes; NJ TRANSIT counts up to 5 min 59 s as on time
+AM_PEAK = (6, 9)  # first and last hour of the peak: 6:00 to 9:59 am
+PM_PEAK = (16, 18)  # 4:00 to 6:59 pm; the live check uses the same hours
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
 
@@ -29,8 +31,8 @@ def add_time_features(df):
 
     workday = ~weekend & ~df["date"].isin(pd.to_datetime(HOLIDAYS))
     df["period"] = "off-peak"
-    df.loc[workday & df["hour"].between(6, 9).fillna(False).astype(bool), "period"] = "AM peak"
-    df.loc[workday & df["hour"].between(16, 18).fillna(False).astype(bool), "period"] = "PM peak"
+    df.loc[workday & df["hour"].between(*AM_PEAK).fillna(False).astype(bool), "period"] = "AM peak"
+    df.loc[workday & df["hour"].between(*PM_PEAK).fillna(False).astype(bool), "period"] = "PM peak"
 
     df["is_late"] = df["delay_minutes"] >= LATE_MINUTES
     # The first row of a trip is the departure from its starting station.
